@@ -11,7 +11,10 @@ type BaseAnalyticsEvent =
   | { event: 'pageview'; props: NoProps }
   | { event: 'group: create'; props: NoProps }
   | { event: 'group: update'; props: NoProps }
-  | { event: 'group: export expenses'; props: { format: 'csv' | 'json' } }
+  | {
+      event: 'group: export expenses'
+      props: { format: 'csv' | 'json' | 'text' }
+    }
   | { event: 'expense: create'; props: NoProps }
   | { event: 'expense: update'; props: NoProps }
   | { event: 'expense: delete'; props: NoProps }

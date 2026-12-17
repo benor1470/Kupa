@@ -25,7 +25,10 @@ export async function GET(
       id: expense.id,
       createdAt: expense.createdAt,
       expenseDate: expense.expenseDate,
+      expenseTime: expense.expenseTime,
       title: expense.title,
+      categoryName: expense.categoryName,
+      needsReview: expense.needsReview,
       category: expense.category && {
         grouping: expense.category.grouping,
         name: expense.category.name,

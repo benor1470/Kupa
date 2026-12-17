@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/use-toast'
 import { useActiveUser } from '@/lib/hooks'
-import { normalizeName, parseImportText } from '@/lib/import-text'
+import { ImportLine, normalizeName, parseImportText } from '@/lib/import-text'
 import { randomId } from '@/lib/random'
 import { formatCurrency, getCurrencyFromGroup } from '@/lib/utils'
 import { trpc } from '@/trpc/client'
@@ -24,12 +24,16 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
-const today = () => new Date().toISOString().slice(0, 10)
+const pad = (n: number) => String(n).padStart(2, '0')
+const today = () => {
+  const now = new Date()
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
 
 /**
- * Adds many expenses at once from a pasted list ("title; amount; who paid"),
- * e.g. to move a group over from another app. Each is split evenly among
- * everyone, and can be starred for review.
+ * Adds many expenses at once from a pasted list in Kupa's text format (see
+ * src/lib/import-text.ts), e.g. to move a group over from another app or to
+ * bring back a text export. Each one can be starred for review.
  */
 export function ImportExpenses() {
   const t = useTranslations('Import')
@@ -48,12 +52,34 @@ export function ImportExpenses() {
   const [text, setText] = useState('')
   const [date, setDate] = useState(today)
   const [needsReview, setNeedsReview] = useState(true)
-  const [notes, setNotes] = useState(t('defaultNotes'))
+  const [notes, setNotes] = useState('')
 
-  const { lines, errors } = useMemo(() => parseImportText(text), [text])
+  const groupCurrencyCode = group?.currencyCode ?? null
+  const { lines, errors } = useMemo(
+    () => parseImportText(text, { groupCurrencyCode }),
+    [text, groupCurrencyCode],
+  )
 
   if (!group) return null
   const currency = getCurrencyFromGroup(group)
+  const money = (amount: number) => formatCurrency(currency, amount, locale)
+  const forWhom = (line: ImportLine) => {
+    if (line.paidFor === null) return t('forEveryone')
+    return line.paidFor
+      .map(({ name, shares }) => {
+        switch (line.splitMode) {
+          case 'BY_SHARES':
+            return `${name}×${shares / 100}`
+          case 'BY_PERCENTAGE':
+            return `${name} ${shares / 100}%`
+          case 'BY_AMOUNT':
+            return `${name} ${money(shares)}`
+          default:
+            return name
+        }
+      })
+      .join(', ')
+  }
 
   if (access && !access.isAdmin)
     return (
@@ -69,14 +95,14 @@ export function ImportExpenses() {
   const newNames = Array.from(
     new Map(
       lines
-        .filter((line) => !known.has(normalizeName(line.payerName)))
-        .map((line) => [normalizeName(line.payerName), line.payerName.trim()]),
+        .flatMap((line) => [
+          line.payerName,
+          ...(line.paidFor ?? []).map((p) => p.name),
+        ])
+        .filter((name) => !known.has(normalizeName(name)))
+        .map((name) => [normalizeName(name), name]),
     ).values(),
   )
-  const splitAmong = [
-    ...group.participants.map((p) => p.name),
-    ...newNames,
-  ].join(', ')
   const total = lines.reduce((sum, line) => sum + line.amount, 0)
   const existingKeys = new Set(
     (existing.data?.expenses ?? []).map(
@@ -97,6 +123,36 @@ export function ImportExpenses() {
         <CardDescription>{t('description')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        <details className="text-sm rounded-md border px-3 py-2">
+          <summary className="cursor-pointer font-medium">
+            {t('Help.title')}
+          </summary>
+          <div className="flex flex-col gap-2 pt-2" dir="auto">
+            <p>{t('Help.line')}</p>
+            <pre className="whitespace-pre-wrap rounded bg-muted p-2 text-xs">
+              {t('Help.examples')}
+            </pre>
+            <ul className="list-disc ps-5 space-y-1">
+              <li>{t('Help.order')}</li>
+              <li>{t('Help.date')}</li>
+              <li>{t('Help.amount')}</li>
+              <li>{t('Help.for')}</li>
+              <li>{t('Help.keys')}</li>
+              <li>{t('Help.escape')}</li>
+              <li>{t('Help.old')}</li>
+            </ul>
+            <p>
+              {t('Help.export')}{' '}
+              <a
+                className="underline"
+                href={`/groups/${groupId}/expenses/export/text`}
+                target="_blank"
+              >
+                {t('Help.exportLink')}
+              </a>
+            </p>
+          </div>
+        </details>
         <div className="flex flex-col gap-2">
           <Label htmlFor="import-text">{t('listLabel')}</Label>
           <Textarea
@@ -104,6 +160,7 @@ export function ImportExpenses() {
             dir="auto"
             rows={8}
             placeholder={t('placeholder')}
+            className="font-mono text-sm"
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
@@ -157,11 +214,8 @@ export function ImportExpenses() {
             <div className="font-medium">
               {t('summary', {
                 count: lines.length,
-                total: formatCurrency(currency, total, locale),
+                total: money(total),
               })}
-            </div>
-            <div className="text-muted-foreground">
-              {t('splitAmong', { names: splitAmong })}
             </div>
             {newNames.length > 0 && (
               <div className="text-amber-700 dark:text-amber-400">
@@ -180,13 +234,24 @@ export function ImportExpenses() {
                   className="flex justify-between gap-2 px-3 py-2"
                 >
                   <span>
-                    {needsReview && (
+                    {(line.needsReview ?? needsReview) && (
                       <Star className="inline-block w-3.5 h-3.5 me-1 -mt-0.5 fill-amber-400 text-amber-500" />
                     )}
                     {line.title}
-                    <span className="text-muted-foreground">
-                      {' · '}
-                      {line.payerName}
+                    <span className="block text-xs text-muted-foreground">
+                      {[
+                        `${line.date ?? date}${line.time ? ` ${line.time}` : ''}`,
+                        t('paidBy', { name: line.payerName }),
+                        t('for', { names: forWhom(line) }),
+                        line.categoryName,
+                        line.isReimbursement ? t('reimbursement') : null,
+                        line.originalCurrency && line.originalAmount !== null
+                          ? `${(line.originalAmount / 100).toFixed(2)} ${line.originalCurrency}`
+                          : null,
+                        line.notes,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </span>
                     {isDuplicate(line.title, line.amount) && (
                       <span className="text-amber-700 dark:text-amber-400">
@@ -196,7 +261,7 @@ export function ImportExpenses() {
                     )}
                   </span>
                   <span className="tabular-nums whitespace-nowrap">
-                    {formatCurrency(currency, line.amount, locale)}
+                    {money(line.amount)}
                   </span>
                 </li>
               ))}
@@ -212,17 +277,25 @@ export function ImportExpenses() {
                 const result = await mutateAsync({
                   groupId,
                   importId,
-                  expenseDate: new Date(`${date}T00:00:00.000Z`),
-                  needsReview,
-                  notes: notes.trim() || undefined,
                   participantId:
                     activeUser && activeUser !== 'None'
                       ? activeUser
                       : undefined,
-                  items: lines.map(({ title, amount, payerName }) => ({
-                    title,
-                    amount,
-                    payerName,
+                  items: lines.map((line) => ({
+                    title: line.title,
+                    amount: line.amount,
+                    payerName: line.payerName,
+                    expenseDate: line.date ?? date,
+                    expenseTime: line.time,
+                    originalAmount: line.originalAmount,
+                    originalCurrency: line.originalCurrency,
+                    conversionRate: line.conversionRate,
+                    splitMode: line.splitMode,
+                    paidFor: line.paidFor,
+                    categoryName: line.categoryName,
+                    notes: line.notes ?? (notes.trim() || null),
+                    isReimbursement: line.isReimbursement,
+                    needsReview: line.needsReview ?? needsReview,
                   })),
                 })
                 await utils.invalidate()

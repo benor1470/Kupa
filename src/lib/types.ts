@@ -74,8 +74,12 @@ export type Expense = {
   groupId: string
   /** A calendar date, carried at UTC midnight. */
   expenseDate: Date
+  /** The time of day, "HH:MM" in the group's local time, when it was given. */
+  expenseTime: string | null
   title: string
   categoryId: number
+  /** A category the group made up itself, e.g. "אוכל". */
+  categoryName: string | null
   amount: number
   originalAmount: number | null
   originalCurrency: string | null

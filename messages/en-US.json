@@ -48,7 +48,8 @@
       "lastYear": "Last year",
       "older": "Older"
     },
-    "import": "Import expenses"
+    "import": "Import expenses",
+    "exportText": "Text (can be imported again)"
   },
   "ExpenseCard": {
     "paidBy": "Paid by <strong>{paidBy}</strong> for <paidFor></paidFor>",
@@ -315,6 +316,17 @@
       "description": "This expense waits for someone to check it. Fix it and save, or mark it as checked.",
       "markReviewed": "Mark as checked",
       "error": "Could not mark the expense as checked."
+    },
+    "moreDetails": "More details",
+    "lessDetails": "Fewer details",
+    "detailsTitle": "More details",
+    "timeField": {
+      "label": "Time"
+    },
+    "groupCategoryField": {
+      "label": "Category",
+      "placeholder": "e.g. Food",
+      "description": "Pick one the group already uses, or type a new one."
     }
   },
   "ExpenseDocumentsInput": {
@@ -502,7 +514,9 @@
       "deleteAt": "Scheduled for deletion on",
       "yes": "Yes",
       "no": "No",
-      "needsReview": "Needs review"
+      "needsReview": "Needs review",
+      "expenseTime": "Time",
+      "categoryName": "Category"
     },
     "accessChanged": "Access settings changed by <strong>{participant}</strong>.",
     "accessCodeRotated": "A new access code was made by <strong>{participant}</strong>."
@@ -547,7 +561,8 @@
     "paidForMin1": "The expense must be paid for at least one participant.",
     "noZeroShares": "All shares must be higher than 0.",
     "amountSum": "The amounts add up to {sum}, {difference} {direction, select, over {more} other {less}} than the expense amount ({amount}).",
-    "percentageSum": "The percentages add up to {sum}%, {difference}% {direction, select, over {more} other {less}} than 100%."
+    "percentageSum": "The percentages add up to {sum}%, {difference}% {direction, select, over {more} other {less}} than 100%.",
+    "invalidTime": "Invalid time."
   },
   "Categories": {
     "search": "Search category...",
@@ -698,30 +713,63 @@
   },
   "Import": {
     "title": "Import expenses",
-    "description": "Paste a list, one expense per line: title; amount; who paid. Each one is split evenly among everyone.",
+    "description": "Paste a list, one expense per line. You can give the date, time, who it is for, an uneven split, the currency, a category and notes.",
     "adminOnly": "Only the group admin can import expenses.",
     "listLabel": "Expenses",
-    "placeholder": "Pizza; 23.00; Dana\nHotel; 1,008.27; Sam",
-    "date": "Date for all",
-    "notes": "Note on each expense",
-    "defaultNotes": "Imported",
-    "markForReview": "Mark each one as needing review (star)",
+    "placeholder": "2026-12-17 13:30 | Pizza | 23 EUR | paid by: Dana | for: all\nFlat | 1,008.27 | paid by: Yossi | for: Yossi×2, Dana",
+    "date": "Date for lines without one",
+    "notes": "Notes for lines without any",
+    "markForReview": "Star each expense as \"needs review\"",
     "lineError": "Line {line}: {reason}",
     "Errors": {
-      "columns": "needs three parts: title; amount; who paid",
-      "title": "the title needs 2 to 200 characters",
-      "amount": "the amount is not a number",
-      "payer": "who paid is missing",
-      "tooMany": "Up to 200 expenses at a time."
+      "columns": "Too many parts without a key. After title, amount and payer, each part needs a key, like \"notes:\"",
+      "title": "The title needs 2 to 200 characters",
+      "amount": "The amount is not valid",
+      "payer": "Who paid is missing",
+      "date": "The date is not valid",
+      "time": "The time is not valid",
+      "currency": "The currency is not valid",
+      "rate": "The rate is not valid, or not needed in the group currency",
+      "rateRequired": "Another currency needs a rate, like \"rate: 0.92\"",
+      "original": "\"original\" needs an amount and a currency, like \"original: 300 USD\"",
+      "splitName": "A name in \"for\" is not valid",
+      "splitValue": "A share in \"for\" is not valid",
+      "splitMix": "A line can use only one kind of split",
+      "splitDuplicate": "The same name appears twice in \"for\"",
+      "percentSum": "The percentages in \"for\" do not add up to 100%",
+      "amountSum": "The amounts in \"for\" do not add up to the expense",
+      "category": "The category is longer than 50 characters",
+      "notes": "The notes are too long",
+      "type": "Type can be \"reimbursement\" or \"expense\" (a reimbursement cannot be negative)",
+      "review": "Review can be \"yes\" or \"no\"",
+      "repeatedKey": "The same key appears twice",
+      "tooMany": "At most 200 expenses at a time."
     },
-    "summary": "{count, plural, one {# expense} other {# expenses}}, {total} in all",
-    "splitAmong": "Split evenly among: {names}",
-    "newParticipants": "Not in the group yet, will be added: {names}",
-    "duplicates": "{count, plural, one {# line looks} other {# lines look}} like an expense already in the group. They will still be added.",
-    "maybeDuplicate": "already in the group?",
-    "import": "{count, plural, =0 {Import} one {Import # expense} other {Import # expenses}}",
-    "done": "{count, plural, one {# expense added.} other {# expenses added.}}",
-    "alreadyImported": "This list was already imported. Nothing was added again.",
-    "error": "The import failed. Nothing was added."
+    "summary": "{count, plural, one {One expense} other {# expenses}}, {total} in all",
+    "newParticipants": "Not in the group yet, and will be added: {names}",
+    "duplicates": "{count, plural, one {One line looks} other {# lines look}} like an expense the group already has. They will be added anyway.",
+    "maybeDuplicate": "Already in the group?",
+    "forEveryone": "everyone",
+    "paidBy": "paid by {name}",
+    "for": "for {names}",
+    "reimbursement": "reimbursement",
+    "import": "{count, plural, =0 {Import} one {Import one expense} other {Import # expenses}}",
+    "done": "{count, plural, one {One expense added.} other {# expenses added.}}",
+    "alreadyImported": "This list was already imported, and nothing was added again.",
+    "error": "The import failed, and nothing was added.",
+    "Help": {
+      "title": "How to write the list",
+      "line": "Each line is an expense, and its parts are separated by a bar | . Lines starting with # are skipped.",
+      "examples": "2026-12-17 13:30 | Pizza | 23 EUR | paid by: Dana | for: all\n17/12/2026 | Flight | 347 | paid by: Ben | for: Ben=200, Asaf=147\nHotel | 300 USD | rate: 0.92 | paid by: Asaf | for: Asaf×2, Dana | category: Stay\nBack to Dana | 50 | paid by: Yuval | for: Dana | type: reimbursement\nCoffee | 4.5 | paid by: Tzach | for: Tzach=60%, Yuval=40% | notes: at the airport",
+      "order": "Without keys, the order is: date (optional), title, amount, who paid. Everything else has a key and a colon.",
+      "date": "Date: 2026-12-17 or 17/12/2026, optionally with a time like 13:30. Without a date, the line gets the date chosen below.",
+      "amount": "Amount: may carry a currency, like 23 EUR or €23. In a currency other than the group's, add \"rate:\", what one unit is worth in the group currency.",
+      "for": "For: \"all\" (the default), or names to split evenly. name×2 splits by shares, name=60% by percentage, name=12.50 by amount in the group currency.",
+      "keys": "More keys: category, notes, currency, rate, original, type: reimbursement, review: yes or no. Hebrew keys work too.",
+      "escape": "Write a bar inside text as \\|, a comma inside a name as \\, and a new line in notes as \\n.",
+      "old": "The short format works too: title; amount; who paid.",
+      "export": "You can download all of the group's expenses in the same format, and import them again:",
+      "exportLink": "Export as text"
+    }
   }
 }

@@ -8,7 +8,11 @@ export type ExpenseSnapshot = {
   id: string
   title: string
   expenseDate: string // YYYY-MM-DD
+  /** Present only when a time of day was given. */
+  expenseTime?: string
   categoryId: number
+  /** Present only when the group's own category was given. */
+  categoryName?: string
   amount: number // minor units, in the group currency
   originalAmount: number | null
   originalCurrency: string | null
@@ -40,7 +44,9 @@ type ExpenseRecord = {
   id: string
   title: string
   expenseDate: Date
+  expenseTime?: string | null
   categoryId: number
+  categoryName?: string | null
   amount: number
   originalAmount: number | null
   originalCurrency: string | null
@@ -70,7 +76,9 @@ export function toExpenseSnapshot(expense: ExpenseRecord): ExpenseSnapshot {
     id: expense.id,
     title: expense.title,
     expenseDate: expense.expenseDate.toISOString().slice(0, 10),
+    ...(expense.expenseTime ? { expenseTime: expense.expenseTime } : {}),
     categoryId: expense.categoryId,
+    ...(expense.categoryName ? { categoryName: expense.categoryName } : {}),
     amount: expense.amount,
     originalAmount: expense.originalAmount,
     originalCurrency: expense.originalCurrency,

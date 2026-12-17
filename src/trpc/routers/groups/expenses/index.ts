@@ -1,4 +1,5 @@
 import { createTRPCRouter } from '@/trpc/init'
+import { groupCategoryNamesProcedure } from '@/trpc/routers/groups/expenses/categoryNames.procedure'
 import { createGroupExpenseProcedure } from '@/trpc/routers/groups/expenses/create.procedure'
 import { deleteGroupExpenseProcedure } from '@/trpc/routers/groups/expenses/delete.procedure'
 import { getGroupExpenseProcedure } from '@/trpc/routers/groups/expenses/get.procedure'
@@ -17,4 +18,5 @@ export const groupExpensesRouter = createTRPCRouter({
   restore: restoreGroupExpenseProcedure,
   markReviewed: markReviewedGroupExpenseProcedure,
   import: importGroupExpensesProcedure,
+  categoryNames: groupCategoryNamesProcedure,
 })

@@ -103,6 +103,11 @@ export function ExpenseCard({
             </Star>
           )}
           {expense.title}
+          {expense.categoryName && (
+            <span className="ms-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground not-italic">
+              {expense.categoryName}
+            </span>
+          )}
         </div>
         <div className="text-xs text-muted-foreground">
           <Participants expense={expense} participantCount={participantCount} />
@@ -130,6 +135,7 @@ export function ExpenseCard({
         </div>
         <div className="text-xs text-muted-foreground">
           {formatDateOnly(expense.expenseDate, locale, { dateStyle: 'medium' })}
+          {expense.expenseTime && ` ${expense.expenseTime}`}
         </div>
       </div>
       <Button

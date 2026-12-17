@@ -7,7 +7,9 @@ import {
   getActivities,
   getExpense,
   getGroup,
+  getGroupCategoryNames,
   getGroupExpenses,
+  ImportExpenseItem,
   importExpenses,
   markExpenseReviewed,
   updateExpense,
@@ -25,6 +27,29 @@ process.env.FIRESTORE_PROJECT_ID ||= 'demo-spliit'
 const describeFirestore = process.env.FIRESTORE_EMULATOR_HOST
   ? describe
   : describe.skip
+
+const item = (
+  title: string,
+  amount: number,
+  payerName: string,
+  extra: Partial<ImportExpenseItem> = {},
+): ImportExpenseItem => ({
+  title,
+  amount,
+  payerName,
+  expenseDate: '2026-12-17',
+  expenseTime: null,
+  originalAmount: null,
+  originalCurrency: null,
+  conversionRate: null,
+  splitMode: 'EVENLY',
+  paidFor: null,
+  categoryName: null,
+  notes: null,
+  isReimbursement: false,
+  needsReview: true,
+  ...extra,
+})
 
 const importId = () =>
   require('node:crypto').randomUUID().replace(/-/g, '').slice(0, 21)
@@ -47,13 +72,10 @@ describeFirestore('Importing expenses (emulator)', () => {
     const id = importId()
     const input = {
       importId: id,
-      expenseDate: new Date(Date.UTC(2026, 11, 17)),
-      needsReview: true,
-      notes: 'Imported',
       items: [
-        { title: 'Pizza', amount: 2300, payerName: 'ben' },
-        { title: 'Keys', amount: 1700, payerName: ' Asaf ' },
-        { title: 'Flight', amount: 34700, payerName: 'Yuval' },
+        item('Pizza', 2300, 'ben'),
+        item('Keys', 1700, ' Asaf '),
+        item('Flight', 34700, 'Yuval'),
       ],
     }
     const result = await importExpenses(group.id, input)
@@ -99,12 +121,7 @@ describeFirestore('Importing expenses (emulator)', () => {
     const [ben, yuval] = group.participants.map((p) => p.id)
     const { expenseIds } = await importExpenses(group.id, {
       importId: importId(),
-      expenseDate: new Date(Date.UTC(2026, 11, 17)),
-      needsReview: true,
-      items: [
-        { title: 'Pizza', amount: 2300, payerName: 'Ben' },
-        { title: 'Keys', amount: 1700, payerName: 'Yuval' },
-      ],
+      items: [item('Pizza', 2300, 'Ben'), item('Keys', 1700, 'Yuval')],
     })
     const [pizza, keys] = expenseIds
 
@@ -152,10 +169,84 @@ describeFirestore('Importing expenses (emulator)', () => {
     const group = await setUp()
     const { expenseIds } = await importExpenses(group.id, {
       importId: importId(),
-      expenseDate: new Date(Date.UTC(2026, 11, 17)),
-      needsReview: false,
-      items: [{ title: 'Pizza', amount: 2300, payerName: 'Ben' }],
+      items: [item('Pizza', 2300, 'Ben', { needsReview: false })],
     })
     expect((await getExpense(group.id, expenseIds[0]))!.needsReview).toBe(false)
+  })
+
+  it('keeps the date, time, split, currency, category and notes of each line', async () => {
+    const group = await setUp()
+    const { expenseIds, addedParticipants } = await importExpenses(group.id, {
+      importId: importId(),
+      items: [
+        item('Flight', 34700, 'Ben', {
+          expenseDate: '2026-12-10',
+          expenseTime: '07:45',
+          splitMode: 'BY_AMOUNT',
+          paidFor: [
+            { name: 'Ben', shares: 20000 },
+            { name: 'Asaf', shares: 14700 },
+          ],
+          categoryName: 'Travel',
+          notes: 'Two seats',
+        }),
+        item('Hotel', 27600, 'Yuval', {
+          originalAmount: 30000,
+          originalCurrency: 'USD',
+          conversionRate: '0.92',
+          splitMode: 'BY_SHARES',
+          paidFor: [
+            { name: 'Yuval', shares: 200 },
+            { name: 'Ben', shares: 100 },
+          ],
+        }),
+        item('Back to Ben', 5000, 'Yuval', {
+          isReimbursement: true,
+          paidFor: [{ name: 'Ben', shares: 100 }],
+          needsReview: false,
+        }),
+      ],
+    })
+    expect(addedParticipants).toEqual(['Asaf'])
+    const [flight, hotel, back] = await Promise.all(
+      expenseIds.map((id) => getExpense(group.id, id)),
+    )
+    expect(flight!.expenseDate.toISOString().slice(0, 10)).toBe('2026-12-10')
+    expect(flight!.expenseTime).toBe('07:45')
+    expect(flight!.splitMode).toBe('BY_AMOUNT')
+    expect(flight!.paidFor.map((p) => p.shares).sort()).toEqual([14700, 20000])
+    expect(flight!.categoryName).toBe('Travel')
+    expect(flight!.notes).toBe('Two seats')
+    expect(hotel!.originalCurrency).toBe('USD')
+    expect(hotel!.conversionRate?.toString()).toBe('0.92')
+    expect(hotel!.paidFor).toHaveLength(2)
+    expect(back!.isReimbursement).toBe(true)
+    expect(back!.needsReview).toBe(false)
+
+    const log = await getActivities(group.id)
+    const created = log.find(
+      (a) => a.activityType === 'CREATE_EXPENSE' && a.expenseId === flight!.id,
+    )!
+    expect(created.after).toMatchObject({
+      expenseTime: '07:45',
+      categoryName: 'Travel',
+    })
+    expect(await getGroupCategoryNames(group.id)).toEqual(['Travel'])
+  })
+
+  it('refuses a split that does not add up', async () => {
+    const group = await setUp()
+    await expect(
+      importExpenses(group.id, {
+        importId: importId(),
+        items: [
+          item('Flight', 34700, 'Ben', {
+            splitMode: 'BY_PERCENTAGE',
+            paidFor: [{ name: 'Ben', shares: 5000 }],
+          }),
+        ],
+      }),
+    ).rejects.toThrow()
+    expect(await getGroupExpenses(group.id)).toHaveLength(0)
   })
 })

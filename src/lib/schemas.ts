@@ -53,6 +53,20 @@ const inputCoercedToNumber = z.union([
 export const expenseFormSchema = z
   .object({
     expenseDate: z.coerce.date(),
+    // "HH:MM"; empty when no time of day is given.
+    expenseTime: z
+      .union([
+        z.literal('').transform(() => null),
+        z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'invalidTime'),
+      ])
+      .nullish()
+      .transform((value) => value ?? null),
+    // The group's own category, free text; empty for none.
+    categoryName: z
+      .string()
+      .max(50, 'max50')
+      .nullish()
+      .transform((value) => value?.trim().replace(/\s+/g, ' ') || null),
     title: z
       .string({
         error: (issue) =>

@@ -5,17 +5,17 @@
 #   bash setup-github-deploy.sh
 #
 # GitHub proves to Google which repository and branch a workflow runs from
-# (Workload Identity Federation). Only the "deploy" branch of benor1470/spliit
+# (Workload Identity Federation). Only the "deploy" branch of benor1470/kupa
 # is let in, and only as a deployer account that can build and deploy the app.
 # The deployer cannot read or change the data: the app's own account does that,
 # and it cannot delete anything.
 #
-# Optional: PROJECT_ID (default split-helm2yaml; use the one setup-gcp.sh made), REPO (default benor1470/spliit),
+# Optional: PROJECT_ID (default split-helm2yaml; use the one setup-gcp.sh made), REPO (default benor1470/kupa),
 #           BRANCH (default deploy)
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-split-helm2yaml}"
-REPO="${REPO:-benor1470/spliit}"
+REPO="${REPO:-benor1470/kupa}"
 BRANCH="${BRANCH:-deploy}"
 POOL=github
 PROVIDER=spliit
@@ -56,7 +56,7 @@ if gcloud iam workload-identity-pools providers describe "$PROVIDER" \
 else
   gcloud iam workload-identity-pools providers create-oidc "$PROVIDER" \
     --location=global --workload-identity-pool="$POOL" \
-    --display-name="benor1470/spliit" \
+    --display-name="$REPO" \
     --issuer-uri="https://token.actions.githubusercontent.com" \
     --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
     --attribute-condition="$CONDITION"

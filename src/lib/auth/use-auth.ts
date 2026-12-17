@@ -12,6 +12,32 @@ export type AuthState = {
 
 const AUTH_QUERY_KEY = ['auth', 'session']
 
+/** A failed sign-in, with a short code that says why (shown to the user). */
+export class SignInError extends Error {
+  constructor(readonly code: string) {
+    super(`Sign-in failed: ${code}`)
+  }
+}
+
+/** Codes for a sign-in the user stopped themselves: nothing to report. */
+const CANCELLED_CODES = new Set([
+  'auth/popup-closed-by-user',
+  'auth/cancelled-popup-request',
+  'auth/user-cancelled',
+])
+
+export function isSignInCancelled(error: unknown) {
+  return error instanceof SignInError && CANCELLED_CODES.has(error.code)
+}
+
+function firebaseErrorCode(error: unknown) {
+  if (error && typeof error === 'object' && 'code' in error) {
+    const code = (error as { code: unknown }).code
+    if (typeof code === 'string') return code
+  }
+  return 'unknown'
+}
+
 async function fetchAuthState(): Promise<AuthState> {
   const response = await fetch('/api/auth/session', { cache: 'no-store' })
   if (!response.ok) return { enabled: false, firebase: null, user: null }
@@ -32,16 +58,28 @@ async function signInWithGoogle(config: FirebaseWebConfig) {
   await auth.setPersistence(firebaseAuth, auth.inMemoryPersistence)
   const provider = new auth.GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
-  const credential = await auth.signInWithPopup(firebaseAuth, provider)
-  const idToken = await credential.user.getIdToken()
-  await auth.signOut(firebaseAuth)
+  let idToken: string
+  try {
+    const credential = await auth.signInWithPopup(firebaseAuth, provider)
+    idToken = await credential.user.getIdToken()
+    await auth.signOut(firebaseAuth)
+  } catch (error) {
+    console.error('Google sign-in failed', error)
+    throw new SignInError(firebaseErrorCode(error))
+  }
 
   const response = await fetch('/api/auth/session', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ idToken }),
   })
-  if (!response.ok) throw new Error('Sign-in failed')
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as {
+      error?: unknown
+    } | null
+    const reason = typeof body?.error === 'string' ? `: ${body.error}` : ''
+    throw new SignInError(`server ${response.status}${reason}`)
+  }
 }
 
 export function useAuth() {

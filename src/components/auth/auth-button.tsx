@@ -10,15 +10,29 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useToast } from '@/components/ui/use-toast'
-import { useAuth } from '@/lib/auth/use-auth'
+import { isSignInCancelled, SignInError, useAuth } from '@/lib/auth/use-auth'
 import { Loader2, LogIn, UserRound } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+
+/** Shows why a sign-in failed, with its code, unless the user stopped it. */
+function useSignInErrorToast() {
+  const t = useTranslations('Auth')
+  const { toast } = useToast()
+  return (error: unknown) => {
+    if (isSignInCancelled(error)) return
+    const code = error instanceof SignInError ? error.code : 'unknown'
+    toast({
+      description: `${t('signInFailed')} (${code})`,
+      variant: 'destructive',
+    })
+  }
+}
 
 /** Sign in with Google, or who is signed in. Hidden when sign-in is off. */
 export function AuthButton() {
   const t = useTranslations('Auth')
   const { enabled, user, busy, signIn, signOut } = useAuth()
-  const { toast } = useToast()
+  const showSignInError = useSignInErrorToast()
   if (!enabled) return null
 
   if (!user) {
@@ -28,11 +42,7 @@ export function AuthButton() {
         size="sm"
         className="-my-3 text-primary gap-1"
         disabled={busy}
-        onClick={() =>
-          signIn().catch(() =>
-            toast({ description: t('signInFailed'), variant: 'destructive' }),
-          )
-        }
+        onClick={() => signIn().catch((error) => showSignInError(error))}
       >
         {busy ? (
           <Loader2 className="w-4 h-4 animate-spin" />
@@ -73,15 +83,11 @@ export function AuthButton() {
 export function SignInWithGoogleButton() {
   const t = useTranslations('Auth')
   const { busy, signIn } = useAuth()
-  const { toast } = useToast()
+  const showSignInError = useSignInErrorToast()
   return (
     <Button
       disabled={busy}
-      onClick={() =>
-        signIn().catch(() =>
-          toast({ description: t('signInFailed'), variant: 'destructive' }),
-        )
-      }
+      onClick={() => signIn().catch((error) => showSignInError(error))}
     >
       {busy ? (
         <Loader2 className="w-4 h-4 mr-2 animate-spin" />

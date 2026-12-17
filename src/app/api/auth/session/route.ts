@@ -45,10 +45,17 @@ export async function POST(req: Request) {
   let user
   try {
     user = await verifyFirebaseIdToken(idToken)
-  } catch {
+  } catch (error) {
+    console.error('Sign-in token refused', error)
     return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
   }
-  const { token } = await createSession(user)
+  let token
+  try {
+    ;({ token } = await createSession(user))
+  } catch (error) {
+    console.error('Could not save the session', error)
+    return NextResponse.json({ error: 'Session not saved' }, { status: 500 })
+  }
   const response = NextResponse.json({ user })
   response.cookies.set(SESSION_COOKIE, token, {
     ...cookieOptions,

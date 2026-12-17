@@ -1,7 +1,7 @@
 {
   "Homepage": {
     "title": "Jaa kulut ystävien ja perheen kanssa",
-    "description": "Tervetuloa uuteen Spliit-instanssiisi!",
+    "description": "Tervetuloa uuteen Kupa-instanssiisi!",
     "button": {
       "groups": "Siirry ryhmiin",
       "github": "GitHub"
@@ -380,7 +380,7 @@
   },
   "Pwa": {
     "updateTitle": "Päivitys saatavilla",
-    "updateDescription": "Spliitistä on saatavilla uusi versio.",
+    "updateDescription": "Kupaistä on saatavilla uusi versio.",
     "reload": "Lataa uudelleen"
   }
 }

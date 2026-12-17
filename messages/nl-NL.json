@@ -1,7 +1,7 @@
 {
   "Homepage": {
     "title": "Deel <strong>Uitgaven</strong> met <strong>Vrienden & Familie</strong>",
-    "description": "Welkom op je nieuwe <strong>Spliit</strong>-instantie!",
+    "description": "Welkom op je nieuwe <strong>Kupa</strong>-instantie!",
     "button": {
       "groups": "Ga naar groepen",
       "github": "GitHub"
@@ -518,7 +518,7 @@
   },
   "Pwa": {
     "updateTitle": "Update beschikbaar",
-    "updateDescription": "Er is een nieuwe versie van Spliit beschikbaar.",
+    "updateDescription": "Er is een nieuwe versie van Kupa beschikbaar.",
     "reload": "Opnieuw laden"
   }
 }

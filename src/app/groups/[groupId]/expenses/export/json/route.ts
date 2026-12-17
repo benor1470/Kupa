@@ -66,7 +66,7 @@ export async function GET(
   }
 
   const date = new Date().toISOString().split('T')[0]
-  const filename = `Spliit Export - ${date}`
+  const filename = `Kupa Export - ${date}`
   return NextResponse.json(exported, {
     headers: {
       'content-type': 'application/json',

@@ -1,7 +1,7 @@
 {
   "Homepage": {
     "title": "Partekatu <strong>gastuak lagunekin eta familiarekin</strong>",
-    "description": "Ongi etorri zure <strong>Spliit</strong> instantzia berrira!",
+    "description": "Ongi etorri zure <strong>Kupa</strong> instantzia berrira!",
     "button": {
       "groups": "Joan taldeetara",
       "github": "GitHub"
@@ -453,7 +453,7 @@
   },
   "Pwa": {
     "updateTitle": "Eguneraketa eskuragarri",
-    "updateDescription": "Spliit-en bertsio berri bat eskuragarri dago.",
+    "updateDescription": "Kupa-en bertsio berri bat eskuragarri dago.",
     "reload": "Birkargatu"
   }
 }

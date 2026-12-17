@@ -14,7 +14,7 @@ REGION="${REGION:-europe-west1}"   # Cloud Run domain mapping + Firestore both a
 
 echo "== Project $PROJECT_ID"
 if ! gcloud projects describe "$PROJECT_ID" >/dev/null 2>&1; then
-  gcloud projects create "$PROJECT_ID" --name="Spliit"
+  gcloud projects create "$PROJECT_ID" --name="Kupa"
 fi
 gcloud billing projects link "$PROJECT_ID" --billing-account="$BILLING_ACCOUNT"
 gcloud config set project "$PROJECT_ID"

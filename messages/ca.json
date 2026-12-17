@@ -1,12 +1,12 @@
 {
   "Homepage": {
     "title": "Comparteix <strong>despeses</strong> amb <strong>família i amics</strong>",
-    "description": "Et donem la benvinguda a <strong>Spliit</strong>!",
+    "description": "Et donem la benvinguda a <strong>Kupa</strong>!",
     "button": {
       "groups": "Ves als grups",
       "github": "GitHub"
     },
-    "metaTitle": "Spliit · Comparteix despeses amb família i amics"
+    "metaTitle": "Kupa · Comparteix despeses amb família i amics"
   },
   "Header": {
     "groups": "Grups"
@@ -514,7 +514,7 @@
   },
   "Pwa": {
     "updateTitle": "Actualització disponible",
-    "updateDescription": "Hi ha una nova versió de Spliit disponible.",
+    "updateDescription": "Hi ha una nova versió de Kupa disponible.",
     "reload": "Torna a carregar"
   }
 }

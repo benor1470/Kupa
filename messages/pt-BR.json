@@ -1,12 +1,12 @@
 {
   "Homepage": {
     "title": "Compartilhe <strong>Despesas</strong> com <strong>Amigos & Família</strong>",
-    "description": "Bem-vindo à sua nova instalação do <strong>Spliit</strong>!",
+    "description": "Bem-vindo à sua nova instalação do <strong>Kupa</strong>!",
     "button": {
       "groups": "Ir para grupos",
       "github": "GitHub"
     },
-    "metaTitle": "Spliit - Divida despesas com Amigos & Família"
+    "metaTitle": "Kupa - Divida despesas com Amigos & Família"
   },
   "Header": {
     "groups": "Grupos"
@@ -537,7 +537,7 @@
   },
   "Pwa": {
     "updateTitle": "Atualização disponível",
-    "updateDescription": "Uma nova versão do Spliit está disponível.",
+    "updateDescription": "Uma nova versão do Kupa está disponível.",
     "reload": "Recarregar"
   },
   "Errors": {

@@ -1,3 +1,11 @@
+# Kupa
+
+Kupa is a fork of [Spliit](https://github.com/spliit-app/spliit), built by Sebastien Castiel and its contributors. It keeps a full history of every change: nothing is ever deleted, only marked as deleted or changed. Data is stored in Firestore.
+
+The original Spliit README follows.
+
+---
+
 [<img alt="Spliit" height="60" src="https://github.com/spliit-app/spliit/blob/main/public/logo-with-text.png?raw=true" />](https://spliit.app)
 
 Spliit is a free and open source alternative to Splitwise. You can either use the official instance at [Spliit.app](https://spliit.app), or deploy your own instance (see [Run on Google Cloud](#run-on-google-cloud-cloud-run--firestore)).

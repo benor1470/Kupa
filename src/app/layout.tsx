@@ -24,14 +24,14 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(effectiveBaseUrl),
     title: {
       default: t('metaTitle'),
-      template: '%s · Spliit',
+      template: '%s · Kupa',
     },
     description:
-      'Spliit is a minimalist web application to share expenses with friends and family. No ads, no account, no problem.',
+      'Kupa is a shared money box for groups: split expenses in any currency, with a full history of every change.',
     openGraph: {
       title: t('metaTitle'),
       description:
-        'Spliit is a minimalist web application to share expenses with friends and family. No ads, no account, no problem.',
+        'Kupa is a shared money box for groups: split expenses in any currency, with a full history of every change.',
       images: `/banner.png`,
       type: 'website',
       url: '/',
@@ -43,13 +43,13 @@ export async function generateMetadata(): Promise<Metadata> {
       images: `/banner.png`,
       title: t('metaTitle'),
       description:
-        'Spliit is a minimalist web application to share expenses with friends and family. No ads, no account, no problem.',
+        'Kupa is a shared money box for groups: split expenses in any currency, with a full history of every change.',
     },
     appleWebApp: {
       capable: true,
-      title: 'Spliit',
+      title: 'Kupa',
     },
-    applicationName: 'Spliit',
+    applicationName: 'Kupa',
     icons: [
       {
         url: '/android-chrome-192x192.png',
@@ -79,13 +79,10 @@ function Content({ children }: { children: React.ReactNode }) {
           href="/"
         >
           <h1>
-            <Image
-              src="/logo-with-text.png"
-              className="m-1 h-auto w-auto"
-              width={(35 * 522) / 180}
-              height={35}
-              alt="Spliit"
-            />
+            <span className="m-1 flex items-center gap-2">
+              <Image src="/logo.svg" width={35} height={35} alt="" />
+              <span className="text-2xl font-bold tracking-tight">Kupa</span>
+            </span>
           </h1>
         </Link>
         <div role="navigation" aria-label="Menu" className="flex">
@@ -116,13 +113,10 @@ function Content({ children }: { children: React.ReactNode }) {
         <div className="flex flex-col space-y-2">
           <div className="sm:text-lg font-semibold text-base flex space-x-2 items-center">
             <Link className="flex items-center gap-2" href="/">
-              <Image
-                src="/logo-with-text.png"
-                className="m-1 h-auto w-auto"
-                width={(35 * 522) / 180}
-                height={35}
-                alt="Spliit"
-              />
+              <span className="m-1 flex items-center gap-2">
+                <Image src="/logo.svg" width={35} height={35} alt="" />
+                <span className="text-2xl font-bold tracking-tight">Kupa</span>
+              </span>
             </Link>
           </div>
           <div className="flex flex-col space-y a--no-underline-text-white">
@@ -167,7 +161,7 @@ export default async function RootLayout({
       dir={['ar', 'he'].includes(locale) ? 'rtl' : 'ltr'}
       suppressHydrationWarning
     >
-      <ApplePwaSplash icon="/logo-with-text.png" color="#047857" />
+      <ApplePwaSplash icon="/logo/512x512.png" color="#047857" />
       <body className="min-h-[100dvh] flex flex-col items-stretch bg-slate-50 bg-opacity-30 dark:bg-background">
         <NextIntlClientProvider messages={messages}>
           {/* Rendered inside the provider because it reads translations via

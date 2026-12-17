@@ -25,7 +25,7 @@ const trackerDefaults = {
   hostname: 'localhost',
   screen: '1x1',
   language: 'en-US',
-  title: 'Expenses · Trip to Rome · Spliit',
+  title: 'Expenses · Trip to Rome · Kupa',
   url: 'http://localhost/groups/exampleGroupId0000000/expenses',
   referrer: '',
 }

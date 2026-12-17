@@ -1,7 +1,7 @@
 {
   "Homepage": {
     "title": "Ділися <strong>витратами</strong> з <strong>друзями та родиною</strong>",
-    "description": "Ласкаво просимо у ваш новий <strong>Spliit</strong>!",
+    "description": "Ласкаво просимо у ваш новий <strong>Kupa</strong>!",
     "button": {
       "groups": "Перейти до груп",
       "github": "GitHub"
@@ -447,7 +447,7 @@
   },
   "Pwa": {
     "updateTitle": "Доступне оновлення",
-    "updateDescription": "Доступна нова версія Spliit.",
+    "updateDescription": "Доступна нова версія Kupa.",
     "reload": "Оновити"
   }
 }

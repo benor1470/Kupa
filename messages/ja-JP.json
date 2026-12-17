@@ -1,7 +1,7 @@
 {
   "Homepage": {
     "title": "友達や家族と<strong>費用</strong>を<strong>分担</strong>しよう",
-    "description": "新しい<strong>Spliit</strong>インスタンスへようこそ！",
+    "description": "新しい<strong>Kupa</strong>インスタンスへようこそ！",
     "button": {
       "groups": "グループへ移動",
       "github": "GitHub"
@@ -512,7 +512,7 @@
   },
   "Pwa": {
     "updateTitle": "アップデートが利用可能です",
-    "updateDescription": "Spliit の新しいバージョンが利用可能です。",
+    "updateDescription": "Kupa の新しいバージョンが利用可能です。",
     "reload": "再読み込み"
   }
 }

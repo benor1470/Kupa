@@ -1,12 +1,12 @@
 {
   "Homepage": {
     "title": "Dalinkitės <strong>išlaidomis</strong> su <strong>draugais ir šeima</strong>",
-    "description": "Sveiki atvykę į jūsų naująją <strong>Spliit</strong> !",
+    "description": "Sveiki atvykę į jūsų naująją <strong>Kupa</strong> !",
     "button": {
       "groups": "Eiti į grupes",
       "github": "GitHub"
     },
-    "metaTitle": "Spliit - Dalinkitės išlaidomis su draugais ir šeima"
+    "metaTitle": "Kupa - Dalinkitės išlaidomis su draugais ir šeima"
   },
   "Header": {
     "groups": "Grupės"
@@ -566,7 +566,7 @@
   },
   "Pwa": {
     "updateTitle": "Galimas atnaujinimas",
-    "updateDescription": "Išleista nauja „Spliit“ versija.",
+    "updateDescription": "Išleista nauja „Kupa“ versija.",
     "reload": "Įkelti iš naujo"
   }
 }

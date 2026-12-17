@@ -1,12 +1,12 @@
 {
   "Homepage": {
     "title": "Dziel <strong>wydatki</strong> z <strong>rodziną i przyjaciółmi</strong>",
-    "description": "Witaj w swojej nowej instancji <strong>Spliit</strong>!",
+    "description": "Witaj w swojej nowej instancji <strong>Kupa</strong>!",
     "button": {
       "groups": "Przejdź do grup",
       "github": "GitHub"
     },
-    "metaTitle": "Spliit · Dziel wydatki ze znajomymi i rodziną"
+    "metaTitle": "Kupa · Dziel wydatki ze znajomymi i rodziną"
   },
   "Header": {
     "groups": "Grupy"
@@ -501,7 +501,7 @@
   },
   "Pwa": {
     "updateTitle": "Dostępna aktualizacja",
-    "updateDescription": "Dostępna jest nowa wersja Spliit.",
+    "updateDescription": "Dostępna jest nowa wersja Kupa.",
     "reload": "Załaduj ponownie"
   },
   "Errors": {

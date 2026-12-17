@@ -1,12 +1,12 @@
 {
   "Homepage": {
     "title": "Jaga <strong>kulusid</strong> <strong>sõprade ja perega</strong>",
-    "description": "Tere tulemast oma uude <strong>Spliit</strong> i keskkonda!",
+    "description": "Tere tulemast oma uude <strong>Kupa</strong> i keskkonda!",
     "button": {
       "groups": "Mine gruppidesse",
       "github": "GitHub"
     },
-    "metaTitle": "Spliit · Jaga kulusid sõprade ja perega"
+    "metaTitle": "Kupa · Jaga kulusid sõprade ja perega"
   },
   "Header": {
     "groups": "Grupid"
@@ -559,7 +559,7 @@
   },
   "Pwa": {
     "updateTitle": "Värskendus on saadaval",
-    "updateDescription": "Spliiti uus versioon on saadaval.",
+    "updateDescription": "Kupai uus versioon on saadaval.",
     "reload": "Lae uuesti"
   }
 }

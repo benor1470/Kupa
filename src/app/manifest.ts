@@ -2,10 +2,10 @@ import { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Spliit',
-    short_name: 'Spliit',
+    name: 'Kupa',
+    short_name: 'Kupa',
     description:
-      'A minimalist web application to share expenses with friends and family. No ads, no account, no problem.',
+      'A shared money box for groups: split expenses in any currency, with a full history of every change.',
     start_url: '/groups',
     id: '/groups',
     display: 'standalone',

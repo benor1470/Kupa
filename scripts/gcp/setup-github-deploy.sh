@@ -72,5 +72,4 @@ echo
 echo "  $PROJECT_NUMBER"
 echo
 echo "Add it in GitHub: $REPO > Settings > Secrets and variables > Actions >"
-echo "Variables > New repository variable, named GCP_PROJECT_NUMBER."
-echo "(It is not a secret. You can also send it to Claude to add.)"
+echo "Variables > New repository variable, named GCP_PROJECT_NUMBER. It is not a secret."

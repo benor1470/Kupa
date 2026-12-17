@@ -10,7 +10,7 @@
 # The deployer cannot read or change the data: the app's own account does that,
 # and it cannot delete anything.
 #
-# Optional: PROJECT_ID (default split-helm2yaml), REPO (default benor1470/spliit),
+# Optional: PROJECT_ID (default split-helm2yaml; use the one setup-gcp.sh made), REPO (default benor1470/spliit),
 #           BRANCH (default deploy)
 set -euo pipefail
 
@@ -67,9 +67,8 @@ gcloud iam service-accounts add-iam-policy-binding "$DEPLOYER" \
   >/dev/null
 
 echo
-echo "Done. GitHub's deploy workflow needs one value, your project number:"
+echo "Done. Add these two in GitHub: $REPO > Settings > Secrets and variables >"
+echo "Actions > Variables > New repository variable. Neither is a secret."
 echo
-echo "  $PROJECT_NUMBER"
-echo
-echo "Add it in GitHub: $REPO > Settings > Secrets and variables > Actions >"
-echo "Variables > New repository variable, named GCP_PROJECT_NUMBER. It is not a secret."
+echo "  GCP_PROJECT_ID      $PROJECT_ID"
+echo "  GCP_PROJECT_NUMBER  $PROJECT_NUMBER"

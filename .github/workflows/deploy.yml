@@ -18,7 +18,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PROJECT_ID: split-helm2yaml
+  # The Google Cloud project, as named when it was set up.
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'split-helm2yaml' }}
   REGION: europe-west1
   SERVICE: spliit
   BASE_URL: https://split.helm2yaml.com
@@ -44,7 +45,7 @@ jobs:
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/spliit
-          service_account: github-deployer@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
+          service_account: github-deployer@${{ vars.GCP_PROJECT_ID || 'split-helm2yaml' }}.iam.gserviceaccount.com
           token_format: access_token
 
       - name: Set up gcloud

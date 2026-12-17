@@ -121,8 +121,8 @@ Once, in Cloud Shell, as the project owner:
    Firestore, the app's append-only account.
 2. `bash scripts/gcp/setup-github-deploy.sh`: the deployer account and the
    trust in GitHub. It prints the project number.
-3. In GitHub, add the repository variable `GCP_PROJECT_NUMBER` with that
-   number, and enable Actions on the fork if GitHub asks.
+3. In GitHub, add the repository variables `GCP_PROJECT_ID` and
+   `GCP_PROJECT_NUMBER` it prints, and enable Actions on the fork if GitHub asks.
 4. Map the domain, which needs your own Google account because only a verified
    owner of the domain can: `gcloud domains verify helm2yaml.com`, then
    `gcloud beta run domain-mappings create --service spliit --domain split.helm2yaml.com --region europe-west1`,

@@ -10,8 +10,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { Group } from '@/generated/prisma/browser'
 import { useBaseUrl } from '@/lib/hooks'
+import { Group } from '@/lib/types'
 import { Share } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 

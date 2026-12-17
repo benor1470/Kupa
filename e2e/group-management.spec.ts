@@ -27,11 +27,11 @@ test('renames a group and adds a participant afterwards', async ({ page }) => {
   const renamed = `${original} renamed`
   await fillStable(page.locator('input[name="name"]'), renamed)
 
-  // A participant already involved in an expense cannot be removed.
+  // A saved participant can never be removed: its row has no remove button.
   const aliceRow = page
     .locator('li')
     .filter({ has: page.locator('input[name="participants.0.name"]') })
-  await expect(aliceRow.getByRole('button')).toBeDisabled()
+  await expect(aliceRow.getByRole('button')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Add participant' }).click()
   await fillStable(page.locator('input[name="participants.3.name"]'), 'Dave')

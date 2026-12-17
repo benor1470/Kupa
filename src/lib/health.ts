@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma'
+import { getDb } from '@/lib/firestore'
 
 export interface HealthCheckStatus {
   status: 'healthy' | 'unhealthy'
@@ -15,8 +15,9 @@ async function checkDatabase(): Promise<{
   error?: string
 }> {
   try {
-    // Simple query to test database connectivity
-    await prisma.$queryRaw`SELECT 1`
+    // Lists the top-level collections: a cheap call that fails if Firestore
+    // cannot be reached or the credentials are refused.
+    await getDb().listCollections()
     return {
       status: 'healthy',
     }

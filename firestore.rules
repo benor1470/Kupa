@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// Spliit reaches Firestore only from its server, with a service account that
+// these rules do not apply to. No browser or mobile client may read or write
+// the database directly, so every client request is refused.
+//
+// Deletes are refused at the server too: the service account's role has no
+// permission to delete documents (see docs/firestore.md).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

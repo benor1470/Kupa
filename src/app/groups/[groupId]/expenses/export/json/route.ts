@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma'
+import { getGroupExport } from '@/lib/api'
 import { create as contentDisposition } from 'content-disposition'
 import { NextResponse } from 'next/server'
 
@@ -7,96 +7,70 @@ export async function GET(
   { params }: { params: Promise<{ groupId: string }> },
 ) {
   const { groupId } = await params
-  const group = await prisma.group.findFirst({
-    where: {
-      id: groupId,
-      OR: [{ deleteAt: null }, { deleteAt: { gt: new Date() } }],
-    },
-    select: {
-      id: true,
-      name: true,
-      information: true,
-      currency: true,
-      currencyCode: true,
-      expenses: {
-        where: { deletedAt: null },
-        select: {
-          id: true,
-          createdAt: true,
-          expenseDate: true,
-          title: true,
-          category: { select: { grouping: true, name: true } },
-          amount: true,
-          originalAmount: true,
-          originalCurrency: true,
-          conversionRate: true,
-          paidById: true,
-          paidFor: {
-            where: { removedAt: null },
-            select: { participantId: true, shares: true },
-          },
-          isReimbursement: true,
-          splitMode: true,
-          recurrenceRule: true,
-          notes: true,
-        },
-        orderBy: [{ expenseDate: 'asc' }, { createdAt: 'asc' }],
-      },
-      participants: { select: { id: true, name: true, deletedAt: true } },
-      activities: {
-        select: {
-          id: true,
-          time: true,
-          activityType: true,
-          participantId: true,
-          expenseId: true,
-          data: true,
-          before: true,
-          after: true,
-        },
-        orderBy: { time: 'asc' },
-      },
-    },
-  })
-  if (!group)
+  const data = await getGroupExport(groupId)
+  if (!data)
     return NextResponse.json({ error: 'Invalid group ID' }, { status: 404 })
 
-  // Kept for the audit trail: the deleted expenses, as they were when deleted.
-  // Their full history is in the activities' before and after snapshots.
-  const deletedExpenses = await prisma.expense.findMany({
-    where: { groupId, deletedAt: { not: null } },
-    select: {
-      id: true,
-      createdAt: true,
-      deletedAt: true,
-      deletedById: true,
-      expenseDate: true,
-      title: true,
-      amount: true,
-      originalAmount: true,
-      originalCurrency: true,
-      conversionRate: true,
-      paidById: true,
-      paidFor: {
-        where: { removedAt: null },
-        select: { participantId: true, shares: true },
+  const { group, participants, expenses, deletedExpenses, activities } = data
+  const exported = {
+    id: group.id,
+    name: group.name,
+    information: group.information,
+    currency: group.currency,
+    currencyCode: group.currencyCode,
+    expenses: expenses.map((expense) => ({
+      id: expense.id,
+      createdAt: expense.createdAt,
+      expenseDate: expense.expenseDate,
+      title: expense.title,
+      category: expense.category && {
+        grouping: expense.category.grouping,
+        name: expense.category.name,
       },
-      isReimbursement: true,
-      splitMode: true,
-      notes: true,
-    },
-    orderBy: { deletedAt: 'asc' },
-  })
+      amount: expense.amount,
+      originalAmount: expense.originalAmount,
+      originalCurrency: expense.originalCurrency,
+      conversionRate: expense.conversionRate,
+      paidById: expense.paidById,
+      paidFor: expense.paidFor,
+      isReimbursement: expense.isReimbursement,
+      splitMode: expense.splitMode,
+      notes: expense.notes,
+    })),
+    participants: participants.map(({ id, name, deletedAt }) => ({
+      id,
+      name,
+      deletedAt,
+    })),
+    activities,
+    // Kept for the audit trail: the deleted expenses, as they were when
+    // deleted. Their full history is in the activities' before and after
+    // snapshots.
+    deletedExpenses: deletedExpenses.map((expense) => ({
+      id: expense.id,
+      createdAt: expense.createdAt,
+      deletedAt: expense.deletedAt,
+      deletedById: expense.deletedById,
+      expenseDate: expense.expenseDate,
+      title: expense.title,
+      amount: expense.amount,
+      originalAmount: expense.originalAmount,
+      originalCurrency: expense.originalCurrency,
+      conversionRate: expense.conversionRate,
+      paidById: expense.paidById,
+      paidFor: expense.paidFor,
+      isReimbursement: expense.isReimbursement,
+      splitMode: expense.splitMode,
+      notes: expense.notes,
+    })),
+  }
 
   const date = new Date().toISOString().split('T')[0]
   const filename = `Spliit Export - ${date}`
-  return NextResponse.json(
-    { ...group, deletedExpenses },
-    {
-      headers: {
-        'content-type': 'application/json',
-        'content-disposition': contentDisposition(`${filename}.json`),
-      },
+  return NextResponse.json(exported, {
+    headers: {
+      'content-type': 'application/json',
+      'content-disposition': contentDisposition(`${filename}.json`),
     },
-  )
+  })
 }

@@ -34,7 +34,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { SplitMode } from '@/generated/prisma/browser'
 import { Locale } from '@/i18n/request'
 import { useAnalytics } from '@/lib/analytics/context'
 import { Currency, defaultCurrencyList, getCurrency } from '@/lib/currency'
@@ -54,6 +53,7 @@ import {
 } from '@/lib/schemas'
 import { distributeAmount } from '@/lib/shares'
 import { calculateShare } from '@/lib/totals'
+import { SplitMode } from '@/lib/types'
 import {
   amountAsDecimal,
   amountAsMinorUnits,

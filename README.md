@@ -1,8 +1,6 @@
 [<img alt="Spliit" height="60" src="https://github.com/spliit-app/spliit/blob/main/public/logo-with-text.png?raw=true" />](https://spliit.app)
 
-Spliit is a free and open source alternative to Splitwise. You can either use the official instance at [Spliit.app](https://spliit.app), or deploy your own instance:
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fspliit-app%2Fspliit&project-name=my-spliit-instance&repository-name=my-spliit-instance&stores=%5B%7B%22type%22%3A%22postgres%22%7D%5D&)
+Spliit is a free and open source alternative to Splitwise. You can either use the official instance at [Spliit.app](https://spliit.app), or deploy your own instance (see [Run on Google Cloud](#run-on-google-cloud-cloud-run--firestore)).
 
 ## Features
 
@@ -31,12 +29,12 @@ Spliit is a free and open source alternative to Splitwise. You can either use th
 - [Next.js](https://nextjs.org/) for the web application
 - [TailwindCSS](https://tailwindcss.com/) for the styling
 - [shadcn/UI](https://ui.shadcn.com/) for the UI components
-- [Prisma](https://prisma.io) to access the database
-- [Vercel](https://vercel.com/) for hosting (application and database)
+- [Cloud Firestore](https://cloud.google.com/firestore) for the database, reached
+  from the server only (see [docs/firestore.md](docs/firestore.md))
 
 ## Contribute
 
-The project is open to contributions. Feel free to open an issue or even a pull-request! 
+The project is open to contributions. Feel free to open an issue or even a pull-request!
 Join the discussion in [the Spliit Discord server](https://discord.gg/YSyVXbwvSY).
 
 ### Contribute financially
@@ -53,7 +51,7 @@ the project.
 
 ### Translation
 
-The project's translations are managed using [our Weblate project](https://hosted.weblate.org/projects/spliit/spliit/). 
+The project's translations are managed using [our Weblate project](https://hosted.weblate.org/projects/spliit/spliit/).
 You can easily add missing translations to the project or even add a new language!
 Here is the current state of translation:
 
@@ -64,10 +62,15 @@ Here is the current state of translation:
 ## Run locally
 
 1. Clone the repository (or fork it if you intend to contribute)
-2. Start a PostgreSQL server. You can run `./scripts/start-local-db.sh` if you don’t have a server already.
+2. Start the Firestore emulator with `./scripts/start-local-db.sh` (it needs
+   Docker, and keeps its data in memory only), or point the app at a real
+   Firestore database (see [docs/firestore.md](docs/firestore.md)).
 3. Copy the file `.env.example` as `.env`
-4. Run `npm install` to install dependencies. This will also apply database migrations and update Prisma Client.
+4. Run `npm install` to install dependencies.
 5. Run `npm run dev` to start the development server
+
+To run the data layer's tests too, start the emulator and run
+`FIRESTORE_EMULATOR_HOST=localhost:8080 npm test`; without it they are skipped.
 
 ## End-to-end tests
 
@@ -80,9 +83,9 @@ throws its database away afterwards.
 npm run e2e
 ```
 
-That builds the image, starts app + PostgreSQL from `compose.e2e.yaml`, waits
-for `/api/health/readiness`, runs the suite and tears everything down. It never
-touches your development stack or `./postgres-data`.
+That builds the image, starts app + Firestore emulator from `compose.e2e.yaml`,
+waits for `/api/health/readiness`, runs the suite and tears everything down. It
+never touches your development stack.
 
 While writing tests it is quicker to keep the stack up:
 
@@ -114,52 +117,15 @@ triggered manually and runs automatically on release tags.
 
 1. Run `npm run build-image` to build the docker image from the Dockerfile
 2. Copy the file `container.env.example` as `container.env`
-3. Run `npm run start-container` to start the postgres and the spliit2 containers
+3. Run `npm run start-container` to start the Firestore emulator and the spliit2 containers
 4. You can access the app by browsing to http://localhost:3000
 
-## Run with Docker compose
+## Run on Google Cloud (Cloud Run + Firestore)
 
-This is a sample `docker-compose.yml` file that you can use to deploy this web app.
-
-```yaml
-name: spliit
-
-services:
-  app:
-    image: ghcr.io/spliit-app/spliit:latest
-    user: "1000:1000" # change to your user id or remove if you want root
-    ports:
-      - "8080:3000/tcp"
-    environment:
-      POSTGRES_PRISMA_URL: postgresql://spliit:spliit@database:5432/spliit
-      POSTGRES_URL_NON_POOLING: postgresql://spliit:spliit@database:5432/spliit
-    volumes:
-      - ./app/cache:/usr/app/.next/cache
-    depends_on:
-      - database
-    networks:
-      - spliit
-
-  database:
-    image: postgres:17.3
-    user: "1000:1000" # same as above
-    environment:
-      POSTGRES_USER: spliit
-      POSTGRES_PASSWORD: spliit
-      POSTGRES_DB: spliit
-    volumes:
-      - ./database/data:/var/lib/postgresql/data
-    networks:
-      - spliit
-
-networks:
-  spliit:
-```
-
-The web app will then be available on your host at http://localhost:8080/.
-
-You can use named volumes in place of bind mounts if you prefer not having
-data stored inside local directories.
+The app keeps its data in Cloud Firestore, so it can run on Cloud Run, with
+Firestore as its database, which can fit in Google Cloud's free tier for a
+small instance. See [docs/firestore.md](docs/firestore.md) for the setup, including the
+role that keeps the service from ever deleting data.
 
 ## Health check
 
@@ -181,10 +147,12 @@ Nothing in a group is ever deleted from the database:
 - Every change (group or expense created, edited, deleted or restored) is
   recorded in the Activity tab with the full record before and after it, and
   the Activity tab shows what changed.
-- The database itself refuses to delete rows from the app's tables, to empty
-  them with `TRUNCATE`, or to change a recorded activity (see the
-  `append_only_audit` and `forbid_truncate` migrations). To really delete data,
-  an administrator has to drop those triggers first.
+- The database refuses deletes too. The Firestore client the app uses throws on
+  every way it has to delete a document or a field, and in production the
+  service account's role has no permission to delete documents at all (see
+  [docs/firestore.md](docs/firestore.md)). Activities are only ever created,
+  never changed. No browser can reach the database directly: the security
+  rules in `firestore.rules` refuse every client.
 
 The JSON export includes the deleted expenses and the full activity log.
 

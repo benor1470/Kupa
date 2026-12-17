@@ -28,6 +28,9 @@ const nextConfig = {
   // files Next.js traced as actually reachable at runtime. The Docker runtime
   // stage copies that instead of a full production `node_modules`.
   output: 'standalone',
+  // Loaded from node_modules at runtime rather than bundled: the Firestore
+  // client reads its gRPC protocol files from disk.
+  serverExternalPackages: ['@google-cloud/firestore'],
   images: {
     remotePatterns
   },

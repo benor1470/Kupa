@@ -1,5 +1,5 @@
+import { getGroupExport } from '@/lib/api'
 import { getCurrency } from '@/lib/currency'
-import { prisma } from '@/lib/prisma'
 import { getExpenseShares } from '@/lib/shares'
 import {
   dateOnlyToLocalDate,
@@ -46,45 +46,13 @@ export async function GET(
   { params }: { params: Promise<{ groupId: string }> },
 ) {
   const { groupId } = await params
-  const group = await prisma.group.findFirst({
-    where: {
-      id: groupId,
-      OR: [{ deleteAt: null }, { deleteAt: { gt: new Date() } }],
-    },
-    select: {
-      id: true,
-      name: true,
-      currency: true,
-      currencyCode: true,
-      expenses: {
-        // Deleted expenses are not part of the group's spending.
-        where: { deletedAt: null },
-        select: {
-          // Seeds which participant is offered the leftover minor unit of an
-          // uneven split, so the export agrees with the balances tab.
-          id: true,
-          expenseDate: true,
-          title: true,
-          category: { select: { name: true } },
-          amount: true,
-          originalAmount: true,
-          originalCurrency: true,
-          conversionRate: true,
-          paidById: true,
-          paidFor: {
-            where: { removedAt: null },
-            select: { participantId: true, shares: true },
-          },
-          isReimbursement: true,
-          splitMode: true,
-        },
-      },
-      participants: {
-        where: { deletedAt: null },
-        select: { id: true, name: true },
-      },
-    },
-  })
+  const data = await getGroupExport(groupId)
+  const group = data && {
+    ...data.group,
+    // Deleted expenses are not part of the group's spending.
+    expenses: data.expenses,
+    participants: data.participants.filter((p) => p.deletedAt === null),
+  }
 
   if (!group) {
     return NextResponse.json({ error: 'Invalid group ID' }, { status: 404 })

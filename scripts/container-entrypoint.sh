@@ -1,10 +1,7 @@
-#!/bin/bash
+#!/bin/sh
 
-set -euxo pipefail
+set -eux
 
-# Invoke the Prisma CLI by path: the standalone image has no package.json
-# scripts and no .bin on PATH, so `npx prisma` would try to fetch it.
-node node_modules/prisma/build/index.js migrate deploy
-
+# Firestore needs no migrations: the database is ready as soon as it exists.
 # The standalone build's own server entry point, in place of `next start`.
 exec node server.js

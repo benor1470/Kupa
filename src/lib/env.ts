@@ -47,6 +47,24 @@ const envSchema = z
       interpretBlankEnvVarAsUndefined,
       z.string().trim().optional(),
     ),
+    // Google sign-in, through Firebase Authentication. Sign-in is on when
+    // FIREBASE_API_KEY is set: group admins then sign in with Google, and
+    // choose how others get into their group. Without it, the app works as it
+    // always did: anyone with a group's link can use it. The project defaults
+    // to FIRESTORE_PROJECT_ID, the auth domain to <project>.firebaseapp.com.
+    // Read at runtime, so a prebuilt image can be configured without a rebuild.
+    FIREBASE_API_KEY: z.preprocess(
+      interpretBlankEnvVarAsUndefined,
+      z.string().trim().optional(),
+    ),
+    FIREBASE_PROJECT_ID: z.preprocess(
+      interpretBlankEnvVarAsUndefined,
+      z.string().trim().optional(),
+    ),
+    FIREBASE_AUTH_DOMAIN: z.preprocess(
+      interpretBlankEnvVarAsUndefined,
+      z.string().trim().optional(),
+    ),
     // Runtime override for the public base URL, so a prebuilt image can be
     // told where it is reachable without a rebuild. Takes precedence over
     // NEXT_PUBLIC_BASE_URL, which is baked in at build time.
@@ -204,6 +222,17 @@ const envSchema = z
         code: ZodIssueCode.custom,
         message:
           'If ENABLE_RECEIPT_EXTRACT or ENABLE_CATEGORY_EXTRACT is set, then OPENAI_API_KEY must be set too',
+      })
+    }
+    if (
+      env.FIREBASE_API_KEY &&
+      !env.FIREBASE_PROJECT_ID &&
+      !env.FIRESTORE_PROJECT_ID
+    ) {
+      ctx.addIssue({
+        code: ZodIssueCode.custom,
+        message:
+          'If FIREBASE_API_KEY is set, then FIREBASE_PROJECT_ID or FIRESTORE_PROJECT_ID must be set too',
       })
     }
     if (env.ANALYTICS_PROVIDER.includes('plausible') && !env.PLAUSIBLE_DOMAIN) {

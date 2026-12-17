@@ -15,10 +15,7 @@
     "build/**",
     "next-env.d.ts",
     "playwright-report/**",
-    "test-results/**",
-    // Prisma 7 emits the generated client here; it ships its own
-    // eslint-disable banners and should not be linted as project source.
-    "src/generated/**"
+    "test-results/**"
   ],
   // Mirrors what eslint-config-next/core-web-vitals enabled before the
   // switch to oxlint, minus react-hooks/set-state-in-effect.

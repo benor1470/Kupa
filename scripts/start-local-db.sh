@@ -1,11 +1,13 @@
-result=$(docker ps | grep spliit-db)
+#!/bin/bash
+
+# Starts the Firestore emulator on localhost:8080. Its data is kept in memory
+# only, and lost when it stops.
+result=$(docker ps | grep spliit-firestore)
 if [ $? -eq 0 ];
 then
-    echo "postgres is already running, doing nothing"
+    echo "Firestore emulator already running."
 else
-    echo "postgres is not running, starting it"
-    docker rm postgres --force
-    mkdir -p postgres-data
-    docker run --name spliit-db -d -p 5432:5432 -e POSTGRES_PASSWORD=1234 -v "/$(pwd)/postgres-data:/var/lib/postgresql" postgres
-    sleep 5 # Wait for postgres to start
+    docker run --name spliit-firestore -d --rm -p 8080:8080 \
+        gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+        gcloud emulators firestore start --host-port=0.0.0.0:8080
 fi

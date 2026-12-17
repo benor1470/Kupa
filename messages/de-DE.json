@@ -1,7 +1,7 @@
 {
   "Homepage": {
     "title": "Teile <strong>Ausgaben</strong> mit <strong>Freunden & Familie</strong>",
-    "description": "Willkommen zu deiner neuen <strong>Spliit</strong>-Instanz!",
+    "description": "Willkommen zu deiner neuen <strong>Kupa</strong>-Instanz!",
     "button": {
       "groups": "Zu den Gruppen",
       "github": "GitHub"
@@ -588,7 +588,7 @@
   },
   "Pwa": {
     "updateTitle": "Update verfügbar",
-    "updateDescription": "Eine neue Version von Spliit ist verfügbar.",
+    "updateDescription": "Eine neue Version von Kupa ist verfügbar.",
     "reload": "Neu laden"
   },
   "Errors": {

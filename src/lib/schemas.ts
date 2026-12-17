@@ -1,4 +1,4 @@
-import { SplitMode } from '@/generated/prisma/browser'
+import { SplitMode } from '@/lib/types'
 import Decimal from 'decimal.js'
 import * as z from 'zod'
 

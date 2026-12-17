@@ -1,6 +1,6 @@
-import { Participant } from '@/generated/prisma/browser'
 import { getGroupExpenses } from '@/lib/api'
 import { getExpenseShares } from '@/lib/shares'
+import { Participant } from '@/lib/types'
 
 export type Balances = Record<
   Participant['id'],
@@ -92,12 +92,76 @@ function compareBalancesForReimbursements(b1: any, b2: any): number {
   return b1.participantId < b2.participantId ? -1 : 1
 }
 
-export function getSuggestedReimbursements(
-  balances: Balances,
+/** Groups larger than this fall back to the plain greedy pairing. */
+const MAX_PARTICIPANTS_FOR_EXACT_SEARCH = 16
+
+/**
+ * Splits the non-zero balances into as many groups as possible whose totals
+ * are each exactly zero. A group of k people settles in k - 1 transfers, so
+ * more groups means fewer transfers overall: n people in g groups need
+ * n - g transfers, which is the fewest possible.
+ *
+ * Balances are whole minor units, so "zero" is exact. The search is a
+ * dynamic program over subsets and is only run for small groups.
+ */
+function splitIntoZeroSumGroups(
+  balancesArray: { participantId: string; total: number }[],
+): { participantId: string; total: number }[][] {
+  const n = balancesArray.length
+  if (n === 0) return []
+  if (n > MAX_PARTICIPANTS_FOR_EXACT_SEARCH) return [balancesArray]
+
+  const size = 1 << n
+  const sums = new Array<number>(size).fill(0)
+  const best = new Array<number>(size).fill(0)
+  for (let mask = 1; mask < size; mask++) {
+    const lowest = mask & -mask
+    const index = 31 - Math.clz32(lowest)
+    sums[mask] = sums[mask ^ lowest] + balancesArray[index].total
+    let max = 0
+    for (let i = 0; i < n; i++) {
+      if (mask & (1 << i)) max = Math.max(max, best[mask ^ (1 << i)])
+    }
+    best[mask] = max + (sums[mask] === 0 ? 1 : 0)
+  }
+
+  // Walk back from the full set. Whenever the remaining set sums to zero and
+  // removing one person costs a group, that set closes a group.
+  const order: number[] = []
+  let mask = size - 1
+  while (mask) {
+    const closesGroup = sums[mask] === 0 ? 1 : 0
+    for (let i = 0; i < n; i++) {
+      if (!(mask & (1 << i))) continue
+      if (best[mask ^ (1 << i)] === best[mask] - closesGroup) {
+        order.push(i)
+        mask ^= 1 << i
+        break
+      }
+    }
+  }
+  order.reverse()
+
+  const groups: { participantId: string; total: number }[][] = []
+  let current: { participantId: string; total: number }[] = []
+  let running = 0
+  for (const index of order) {
+    current.push({ ...balancesArray[index] })
+    running += balancesArray[index].total
+    if (running === 0) {
+      groups.push(current)
+      current = []
+    }
+  }
+  if (current.length) groups.push(current)
+  return groups
+}
+
+/** Settles one group in at most (group size - 1) transfers. */
+function settleGroup(
+  group: { participantId: string; total: number }[],
 ): Reimbursement[] {
-  const balancesArray = Object.entries(balances)
-    .map(([participantId, { total }]) => ({ participantId, total }))
-    .filter((b) => b.total !== 0)
+  const balancesArray = group.map((b) => ({ ...b }))
   balancesArray.sort(compareBalancesForReimbursements)
   const reimbursements: Reimbursement[] = []
   while (balancesArray.length > 1) {
@@ -122,5 +186,23 @@ export function getSuggestedReimbursements(
       balancesArray.shift()
     }
   }
+  return reimbursements
+}
+
+/**
+ * Suggests who should pay whom so that everyone ends at zero, using the
+ * fewest transfers possible (for groups of up to 16 people with a non-zero
+ * balance; larger groups still get at most one transfer fewer than people).
+ */
+export function getSuggestedReimbursements(
+  balances: Balances,
+): Reimbursement[] {
+  const balancesArray = Object.entries(balances)
+    .map(([participantId, { total }]) => ({ participantId, total }))
+    .filter((b) => b.total !== 0)
+    .sort((a, b) => (a.participantId < b.participantId ? -1 : 1))
+
+  const reimbursements =
+    splitIntoZeroSumGroups(balancesArray).flatMap(settleGroup)
   return reimbursements.filter(({ amount }) => Math.round(amount) + 0 !== 0)
 }

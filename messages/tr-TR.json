@@ -1,7 +1,7 @@
 {
   "Homepage": {
     "title": "<strong>Masrafları</strong> <strong>Arkadaşlar ve Aile</strong> ile paylaş",
-    "description": "Yeni <strong>Spliit</strong> kurulumunuza hoş geldiniz !",
+    "description": "Yeni <strong>Kupa</strong> kurulumunuza hoş geldiniz !",
     "button": {
       "groups": "Gruplara git",
       "github": "GitHub"
@@ -453,7 +453,7 @@
   },
   "Pwa": {
     "updateTitle": "Güncelleme mevcut",
-    "updateDescription": "Spliit'in yeni bir sürümü mevcut.",
+    "updateDescription": "Kupa'in yeni bir sürümü mevcut.",
     "reload": "Yeniden yükle"
   }
 }

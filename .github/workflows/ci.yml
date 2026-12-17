@@ -31,9 +31,6 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      - name: Generate Prisma client
-        run: npx prisma generate
-
       - name: Check TypeScript types
         run: npm run check-types
 
@@ -43,5 +40,22 @@ jobs:
       - name: Check Prettier formatting
         run: npm run check-formatting
 
+      # The data layer's tests run against the Firestore emulator; without it
+      # they are skipped.
+      - name: Start the Firestore emulator
+        run: |
+          docker run -d --name firestore -p 8080:8080 \
+            gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud emulators firestore start --host-port=0.0.0.0:8080
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8080/ && exit 0
+            sleep 2
+          done
+          docker logs firestore
+          exit 1
+
       - name: Run tests
         run: npm test
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+          FIRESTORE_PROJECT_ID: demo-spliit

@@ -1,6 +1,6 @@
 // Snapshots kept in the activity log, so that every change to an expense or a
 // group can be seen in full: the record as it was before the change, and as it
-// was after it. Rows are never deleted (see the append-only migration), and
+// was after it. Nothing is ever deleted (see src/lib/firestore.ts), and
 // these snapshots are what lets anyone see exactly what changed, and when.
 
 export type ExpenseSnapshot = {
@@ -17,7 +17,6 @@ export type ExpenseSnapshot = {
   paidFor: { participantId: string; shares: number }[]
   splitMode: string
   isReimbursement: boolean
-  recurrenceRule: string | null
   notes: string | null
   documents: { id: string; url: string }[]
   deletedAt: string | null
@@ -48,7 +47,6 @@ type ExpenseRecord = {
   paidFor: { participantId: string; shares: number }[]
   splitMode: string
   isReimbursement: boolean
-  recurrenceRule: string | null
   notes: string | null
   documents: { id: string; url: string }[]
   deletedAt: Date | null
@@ -80,7 +78,6 @@ export function toExpenseSnapshot(expense: ExpenseRecord): ExpenseSnapshot {
       .sort((a, b) => a.participantId.localeCompare(b.participantId)),
     splitMode: expense.splitMode,
     isReimbursement: expense.isReimbursement,
-    recurrenceRule: expense.recurrenceRule,
     notes: expense.notes,
     documents: expense.documents
       .map(({ id, url }) => ({ id, url }))

@@ -1,8 +1,8 @@
 {
   "Homepage": {
     "title": "Comparte <strong>Gastos</strong> con <strong>Amigos y Familia</strong>",
-    "metaTitle": "Spliit · Comparte gastos con amigos y familia",
-    "description": "¡Te damos la bienvenida a tu nueva instancia de <strong>Spliit</strong>!",
+    "metaTitle": "Kupa · Comparte gastos con amigos y familia",
+    "description": "¡Te damos la bienvenida a tu nueva instancia de <strong>Kupa</strong>!",
     "button": {
       "groups": "Ir a grupos",
       "github": "GitHub"
@@ -520,7 +520,7 @@
   },
   "Pwa": {
     "updateTitle": "Actualización disponible",
-    "updateDescription": "Hay una nueva versión de Spliit disponible.",
+    "updateDescription": "Hay una nueva versión de Kupa disponible.",
     "reload": "Recargar"
   }
 }

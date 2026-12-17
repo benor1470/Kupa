@@ -1,3 +1,6 @@
+# Runs the app with a local Firestore emulator. The emulator keeps its data in
+# memory only: it is lost when the stack stops. For real use, point the app at a
+# Firestore database instead (see docs/firestore.md).
 services:
   app:
     build: .
@@ -7,24 +10,22 @@ services:
     env_file:
       - container.env
     depends_on:
-      db:
+      firestore:
         condition: service_healthy
     networks:
       - spliit_network
 
-  db:
-    image: postgres:latest
+  firestore:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command:
+      ['gcloud', 'emulators', 'firestore', 'start', '--host-port=0.0.0.0:8080']
     expose:
-      - 5432
-    env_file:
-      - container.env
-    volumes:
-      - ./postgres-data:/var/lib/postgresql/
+      - 8080
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres']
-      interval: 5s
+      test: ['CMD-SHELL', 'curl -sf http://127.0.0.1:8080/ || exit 1']
+      interval: 3s
       timeout: 5s
-      retries: 5
+      retries: 30
     networks:
       - spliit_network
 

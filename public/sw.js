@@ -1,5 +1,5 @@
 /*
- * Spliit service worker.
+ * Kupa service worker.
  *
  * A lightweight, dependency-free service worker that caches static assets to
  * save bandwidth and improve load performance, while always serving fresh data
@@ -28,7 +28,7 @@ const OFFLINE_URL = '/offline.html'
 const PRECACHE_URLS = [
   OFFLINE_URL,
   '/manifest.webmanifest',
-  '/logo-with-text.png',
+  '/logo.svg',
   '/logo/192x192.png',
   '/logo/512x512.png',
 ]

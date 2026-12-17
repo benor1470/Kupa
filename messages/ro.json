@@ -1,7 +1,7 @@
 {
   "Homepage": {
     "title": "Distribuie <strong>Cheltuielile</strong> cu <strong>Prietenii & Familia</strong>",
-    "description": "Bine ai venit pe noua ta instanță de <strong>Spliit</strong> !",
+    "description": "Bine ai venit pe noua ta instanță de <strong>Kupa</strong> !",
     "button": {
       "groups": "Mergi la grupuri",
       "github": "GitHub"
@@ -390,7 +390,7 @@
   },
   "Pwa": {
     "updateTitle": "Actualizare disponibilă",
-    "updateDescription": "O nouă versiune de Spliit este disponibilă.",
+    "updateDescription": "O nouă versiune de Kupa este disponibilă.",
     "reload": "Reîncarcă"
   }
 }

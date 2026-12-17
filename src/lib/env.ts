@@ -35,8 +35,18 @@ const interpretEnvVarAsList = (val: unknown): unknown =>
 
 const envSchema = z
   .object({
-    POSTGRES_URL_NON_POOLING: z.string().url(),
-    POSTGRES_PRISMA_URL: z.string().url(),
+    // Firestore. Both are optional: by default the project is the one of the
+    // credentials (on Cloud Run, the service's own project), and the database
+    // is "(default)". FIRESTORE_EMULATOR_HOST, read by the Firestore client
+    // itself, points it at a local emulator instead.
+    FIRESTORE_PROJECT_ID: z.preprocess(
+      interpretBlankEnvVarAsUndefined,
+      z.string().trim().optional(),
+    ),
+    FIRESTORE_DATABASE_ID: z.preprocess(
+      interpretBlankEnvVarAsUndefined,
+      z.string().trim().optional(),
+    ),
     // Runtime override for the public base URL, so a prebuilt image can be
     // told where it is reachable without a rebuild. Takes precedence over
     // NEXT_PUBLIC_BASE_URL, which is baked in at build time.

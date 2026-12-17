@@ -1,12 +1,12 @@
 {
   "Homepage": {
     "title": "Sdílejte <strong>výdaje</strong> s <strong>přáteli a rodinou</strong>",
-    "description": "Vítejte ve své nové instanci <strong>Spliitu</strong>!",
+    "description": "Vítejte ve své nové instanci <strong>Kupau</strong>!",
     "button": {
       "groups": "Přejít na skupiny",
       "github": "GitHub"
     },
-    "metaTitle": "Spliit · Sdílejte výdaje s přáteli a rodinou"
+    "metaTitle": "Kupa · Sdílejte výdaje s přáteli a rodinou"
   },
   "Header": {
     "groups": "Skupiny"
@@ -539,7 +539,7 @@
   },
   "Pwa": {
     "updateTitle": "Je k dispozici aktualizace",
-    "updateDescription": "Je k dispozici nová verze aplikace Spliit.",
+    "updateDescription": "Je k dispozici nová verze aplikace Kupa.",
     "reload": "Obnovit"
   },
   "Errors": {

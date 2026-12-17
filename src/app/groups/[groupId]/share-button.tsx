@@ -10,8 +10,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { Group } from '@/generated/prisma/browser'
 import { useBaseUrl } from '@/lib/hooks'
+import { Group } from '@/lib/types'
 import { Share } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
@@ -38,7 +38,7 @@ export function ShareButton({ group }: Props) {
             <Input className="flex-1" defaultValue={url} readOnly />
             <CopyButton text={url} title={t('copyLink')} />
             <ShareUrlButton
-              text={`Join my group ${group.name} on Spliit`}
+              text={`Join my group ${group.name} on Kupa`}
               url={url}
               title={t('shareLink')}
             />

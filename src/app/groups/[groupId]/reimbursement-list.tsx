@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
-import { Participant } from '@/generated/prisma/browser'
 import { Reimbursement } from '@/lib/balances'
 import { Currency } from '@/lib/currency'
+import { Participant } from '@/lib/types'
 import { formatCurrency } from '@/lib/utils'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'

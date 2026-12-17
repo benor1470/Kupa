@@ -8,7 +8,11 @@ export type ExpenseSnapshot = {
   id: string
   title: string
   expenseDate: string // YYYY-MM-DD
+  /** Present only when a time of day was given. */
+  expenseTime?: string
   categoryId: number
+  /** Present only when the group's own category was given. */
+  categoryName?: string
   amount: number // minor units, in the group currency
   originalAmount: number | null
   originalCurrency: string | null
@@ -20,6 +24,8 @@ export type ExpenseSnapshot = {
   notes: string | null
   documents: { id: string; url: string }[]
   deletedAt: string | null
+  /** Present only while the expense waits for someone to check it. */
+  needsReview?: true
 }
 
 export type GroupSnapshot = {
@@ -38,7 +44,9 @@ type ExpenseRecord = {
   id: string
   title: string
   expenseDate: Date
+  expenseTime?: string | null
   categoryId: number
+  categoryName?: string | null
   amount: number
   originalAmount: number | null
   originalCurrency: string | null
@@ -50,6 +58,7 @@ type ExpenseRecord = {
   notes: string | null
   documents: { id: string; url: string }[]
   deletedAt: Date | null
+  needsReview?: boolean
 }
 
 type GroupRecord = {
@@ -67,7 +76,9 @@ export function toExpenseSnapshot(expense: ExpenseRecord): ExpenseSnapshot {
     id: expense.id,
     title: expense.title,
     expenseDate: expense.expenseDate.toISOString().slice(0, 10),
+    ...(expense.expenseTime ? { expenseTime: expense.expenseTime } : {}),
     categoryId: expense.categoryId,
+    ...(expense.categoryName ? { categoryName: expense.categoryName } : {}),
     amount: expense.amount,
     originalAmount: expense.originalAmount,
     originalCurrency: expense.originalCurrency,
@@ -83,6 +94,9 @@ export function toExpenseSnapshot(expense: ExpenseRecord): ExpenseSnapshot {
       .map(({ id, url }) => ({ id, url }))
       .sort((a, b) => a.id.localeCompare(b.id)),
     deletedAt: expense.deletedAt?.toISOString() ?? null,
+    // Left out when false, so snapshots from before the flag existed compare
+    // equal to new ones.
+    ...(expense.needsReview ? { needsReview: true as const } : {}),
   }
 }
 

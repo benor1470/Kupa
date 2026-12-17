@@ -5,6 +5,7 @@ import {
   Activity,
   BarChart3,
   Info,
+  KeyRound,
   Receipt,
   Scale,
   Settings,
@@ -31,6 +32,7 @@ export function GroupTabs({ groupId }: Props) {
     { value: 'stats', label: t('Stats.title'), Icon: BarChart3 },
     { value: 'activity', label: t('Activity.title'), Icon: Activity },
     { value: 'edit', label: t('Settings.title'), Icon: Settings },
+    { value: 'access', label: t('Access.title'), Icon: KeyRound },
   ]
 
   return (

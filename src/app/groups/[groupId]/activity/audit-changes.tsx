@@ -40,6 +40,8 @@ export function AuditChanges({
 
   const format = (change: AuditChange, side: 'before' | 'after'): ReactNode => {
     const value = change[side]
+    // Missing means false: the flag is only kept while it is on.
+    if (change.field === 'needsReview') return value ? t('yes') : t('no')
     if (
       value === null ||
       value === '' ||

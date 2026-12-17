@@ -1,3 +1,4 @@
+import { DEFAULT_ACCESS, normalizeEmail } from '@/lib/access'
 import {
   AuditSnapshot,
   ExpenseSnapshot,
@@ -5,6 +6,7 @@ import {
   toExpenseSnapshot,
   toGroupSnapshot,
 } from '@/lib/audit'
+import { currentActor } from '@/lib/auth/actor'
 import { CATEGORIES, getCategoryById } from '@/lib/categories'
 import {
   activitiesCollection,
@@ -12,6 +14,7 @@ import {
   fromDateOnly,
   getDb,
   groupDoc,
+  importsCollection,
   isValidId,
   participantsCollection,
   toDate,
@@ -108,8 +111,10 @@ function readExpense(snapshot: DocumentSnapshot): StoredExpense | null {
     id: expenseId,
     groupId: data.groupId,
     expenseDate: fromDateOnly(data.expenseDate),
+    expenseTime: data.expenseTime ?? null,
     title: data.title,
     categoryId: data.categoryId ?? 0,
+    categoryName: data.categoryName ?? null,
     amount: data.amount,
     originalAmount: data.originalAmount ?? null,
     originalCurrency: data.originalCurrency ?? null,
@@ -124,6 +129,7 @@ function readExpense(snapshot: DocumentSnapshot): StoredExpense | null {
     notes: data.notes ?? null,
     deletedAt: toDate(data.deletedAt),
     deletedById: data.deletedById ?? null,
+    needsReview: data.needsReview === true,
     paidForRows: ((data.paidFor ?? []) as DocumentData[]).map((row) => ({
       expenseId,
       participantId: row.participantId,
@@ -164,8 +170,10 @@ function expenseData(expense: StoredExpense) {
     id: expense.id,
     groupId: expense.groupId,
     expenseDate: toDateOnly(expense.expenseDate),
+    expenseTime: expense.expenseTime,
     title: expense.title,
     categoryId: expense.categoryId,
+    categoryName: expense.categoryName,
     amount: expense.amount,
     originalAmount: expense.originalAmount,
     originalCurrency: expense.originalCurrency,
@@ -177,6 +185,7 @@ function expenseData(expense: StoredExpense) {
     notes: expense.notes,
     deletedAt: expense.deletedAt,
     deletedById: expense.deletedById,
+    needsReview: expense.needsReview,
     paidFor: toStoredPaidFor(expense.paidForRows),
     documents: toStoredDocuments(expense.documentRows),
   }
@@ -253,8 +262,20 @@ export async function createGroup(groupFormValues: GroupFormValues) {
     ({ name }) => ({ id: randomId(), groupId, name, deletedAt: null }),
   )
 
+  // Whoever creates a group while signed in becomes its admin.
+  const creatorEmail = currentActor()?.email ?? null
   await getDb().runTransaction(async (tx) => {
-    tx.create(groupDoc(groupId), { ...group })
+    tx.create(groupDoc(groupId), {
+      ...group,
+      ...(creatorEmail
+        ? {
+            access: {
+              ...DEFAULT_ACCESS,
+              admins: [normalizeEmail(creatorEmail)],
+            },
+          }
+        : {}),
+    })
     participants.forEach((participant, position) => {
       tx.create(participantsCollection(groupId).doc(participant.id), {
         ...participant,
@@ -518,8 +539,10 @@ export async function createExpense(
     id: expenseId,
     groupId,
     expenseDate: fromDateOnly(toDateOnly(expenseFormValues.expenseDate)),
+    expenseTime: expenseFormValues.expenseTime ?? null,
     title: expenseFormValues.title,
     categoryId: expenseFormValues.category,
+    categoryName: expenseFormValues.categoryName ?? null,
     amount: expenseFormValues.amount,
     originalAmount: expenseFormValues.originalAmount ?? null,
     originalCurrency: expenseFormValues.originalCurrency || null,
@@ -531,6 +554,7 @@ export async function createExpense(
     notes: expenseFormValues.notes ?? null,
     deletedAt: null,
     deletedById: null,
+    needsReview: false,
     paidForRows: expenseFormValues.paidFor.map((paidFor) => ({
       expenseId,
       participantId: paidFor.participant,
@@ -619,6 +643,8 @@ export async function updateExpense(
     const after: StoredExpense = {
       ...before,
       expenseDate: fromDateOnly(toDateOnly(expenseFormValues.expenseDate)),
+      expenseTime: expenseFormValues.expenseTime ?? null,
+      categoryName: expenseFormValues.categoryName ?? null,
       amount: expenseFormValues.amount,
       originalAmount: expenseFormValues.originalAmount ?? null,
       originalCurrency: expenseFormValues.originalCurrency || null,
@@ -629,6 +655,8 @@ export async function updateExpense(
       splitMode: expenseFormValues.splitMode as SplitMode,
       isReimbursement: expenseFormValues.isReimbursement,
       notes: expenseFormValues.notes ?? null,
+      // Saving the expense from its form counts as checking it.
+      needsReview: false,
       paidForRows,
       documentRows,
     }
@@ -649,6 +677,238 @@ export async function updateExpense(
       tx,
     )
     return toExpense(after)
+  })
+}
+
+export type ImportExpensesResult = {
+  /** True when this import had already run: nothing was added again. */
+  alreadyImported: boolean
+  expenseIds: string[]
+  addedParticipants: string[]
+}
+
+export type ImportExpenseItem = {
+  title: string
+  /** In the group currency's minor units. */
+  amount: number
+  payerName: string
+  /** YYYY-MM-DD */
+  expenseDate: string
+  expenseTime: string | null
+  originalAmount: number | null
+  originalCurrency: string | null
+  conversionRate: string | null
+  splitMode: SplitMode
+  /** Shares as stored for the split mode; null for everyone, evenly. */
+  paidFor: { name: string; shares: number }[] | null
+  categoryName: string | null
+  notes: string | null
+  isReimbursement: boolean
+  needsReview: boolean
+}
+
+function checkImportSplit(item: ImportExpenseItem) {
+  if (item.paidFor === null) {
+    if (item.splitMode !== 'EVENLY') throw new Error('Invalid split')
+    return
+  }
+  if (item.paidFor.length === 0) throw new Error('Invalid split')
+  const sum = item.paidFor.reduce((total, p) => total + p.shares, 0)
+  if (item.paidFor.some((p) => !Number.isInteger(p.shares) || p.shares <= 0))
+    throw new Error('Invalid split')
+  if (item.splitMode === 'BY_PERCENTAGE' && sum !== 10000)
+    throw new Error('Percentages must add up to 100')
+  if (item.splitMode === 'BY_AMOUNT' && sum !== Math.abs(item.amount))
+    throw new Error('Amounts must add up to the total')
+}
+
+/**
+ * Adds a list of expenses in one go, all or nothing, each logged like any new
+ * expense. People named as payers or in a split who aren't in the group yet
+ * are added to it (and logged); nobody is removed. An expense marked
+ * `needsReview` gets the star until someone checks it. The `importId` makes
+ * the import happen once, however many times it is sent.
+ */
+export async function importExpenses(
+  groupId: string,
+  input: { importId: string; items: ImportExpenseItem[] },
+  participantId?: string,
+): Promise<ImportExpensesResult> {
+  if (!isValidId(groupId)) throw new Error('Invalid group ID')
+  if (!isValidId(input.importId)) throw new Error('Invalid import ID')
+  if (input.items.length === 0) throw new Error('Nothing to import')
+  if (input.items.length > 200) throw new Error('Too many expenses')
+  input.items.forEach(checkImportSplit)
+  const normalize = (name: string) =>
+    name.trim().replace(/\s+/g, ' ').toLowerCase()
+
+  return getDb().runTransaction(async (tx) => {
+    const markerRef = importsCollection(groupId).doc(input.importId)
+    const [groupDocSnapshot, storedParticipants, marker] = await Promise.all([
+      tx.get(groupDoc(groupId)),
+      readParticipants(groupId, tx),
+      tx.get(markerRef),
+    ])
+    if (marker.exists)
+      return {
+        alreadyImported: true,
+        expenseIds: (marker.data()?.expenseIds as string[]) ?? [],
+        addedParticipants: [],
+      }
+    const group = readGroup(groupDocSnapshot)
+    if (!group || !isVisible(group)) throw new Error('Invalid group ID')
+
+    const now = new Date()
+    const participants = storedParticipants.filter((p) => p.deletedAt === null)
+    const after: Participant[] = sortParticipants(
+      participants.map((p) => ({ ...p })),
+    )
+    // A plain object rather than a Map, which the no-delete check would flag.
+    const idByName: Record<string, string> = Object.fromEntries(
+      after.map((p) => [normalize(p.name), p.id]),
+    )
+
+    // People the group doesn't have yet join it. Nobody is ever removed.
+    const addedParticipants: string[] = []
+    let nextPosition =
+      storedParticipants.reduce((max, p) => Math.max(max, p.position), -1) + 1
+    const names = input.items.flatMap((item) => [
+      item.payerName,
+      ...(item.paidFor ?? []).map((p) => p.name),
+    ])
+    for (const rawName of names) {
+      const name = rawName.trim().replace(/\s+/g, ' ')
+      if (Object.hasOwn(idByName, normalize(name))) continue
+      const participant: Participant = {
+        id: randomId(),
+        groupId,
+        name,
+        deletedAt: null,
+      }
+      after.push(participant)
+      idByName[normalize(name)] = participant.id
+      addedParticipants.push(name)
+      tx.create(participantsCollection(groupId).doc(participant.id), {
+        ...participant,
+        position: nextPosition++,
+        createdAt: now,
+      })
+    }
+    if (addedParticipants.length > 0)
+      logActivity(
+        groupId,
+        ActivityType.UPDATE_GROUP,
+        {
+          participantId,
+          before: groupSnapshot(group, participants),
+          after: groupSnapshot(group, after),
+        },
+        tx,
+      )
+
+    // The first line of the list shows first: newest first is the list's
+    // order, so it is the last one added.
+    const count = input.items.length
+    const expenseIds = input.items.map((item, index) => {
+      const expenseId = randomId()
+      const paidFor =
+        item.paidFor === null
+          ? after.map((p) => ({ participantId: p.id, shares: 100 }))
+          : item.paidFor.map((p) => ({
+              participantId: idByName[normalize(p.name)],
+              shares: p.shares,
+            }))
+      const expense: StoredExpense = {
+        id: expenseId,
+        groupId,
+        expenseDate: fromDateOnly(item.expenseDate),
+        expenseTime: item.expenseTime,
+        title: item.title.trim(),
+        categoryId: item.isReimbursement ? 1 : 0,
+        categoryName: item.categoryName?.trim() || null,
+        amount: item.amount,
+        originalAmount: item.originalAmount,
+        originalCurrency: item.originalCurrency,
+        conversionRate:
+          item.conversionRate === null
+            ? null
+            : new Decimal(item.conversionRate),
+        paidById: idByName[normalize(item.payerName)],
+        isReimbursement: item.isReimbursement,
+        splitMode: item.splitMode,
+        createdAt: new Date(now.getTime() + (count - 1 - index)),
+        notes: item.notes?.trim() || null,
+        deletedAt: null,
+        deletedById: null,
+        needsReview: item.needsReview,
+        paidForRows: paidFor.map((row) => ({
+          expenseId,
+          ...row,
+          removedAt: null,
+        })),
+        documentRows: [],
+      }
+      tx.create(
+        expensesCollection(groupId).doc(expenseId),
+        expenseData(expense),
+      )
+      logActivity(
+        groupId,
+        ActivityType.CREATE_EXPENSE,
+        {
+          participantId,
+          expenseId,
+          data: expense.title,
+          after: expenseSnapshot(expense),
+        },
+        tx,
+      )
+      return expenseId
+    })
+
+    tx.create(markerRef, {
+      id: input.importId,
+      createdAt: now,
+      expenseIds,
+      addedParticipants,
+      actorEmail: currentActor()?.email ?? null,
+    })
+    return { alreadyImported: false, expenseIds, addedParticipants }
+  })
+}
+
+/**
+ * Takes the "needs review" star off an expense: someone checked it and it is
+ * right as it is. Logged like any other change.
+ */
+export async function markExpenseReviewed(
+  groupId: string,
+  expenseId: string,
+  participantId?: string,
+) {
+  if (!isValidId(groupId) || !isValidId(expenseId))
+    throw new Error(`Invalid expense ID: ${expenseId}`)
+  await getDb().runTransaction(async (tx) => {
+    const ref = expensesCollection(groupId).doc(expenseId)
+    const before = readExpense(await tx.get(ref))
+    if (!before || before.deletedAt !== null)
+      throw new Error(`Invalid expense ID: ${expenseId}`)
+    if (!before.needsReview) return
+
+    const after: StoredExpense = { ...before, needsReview: false }
+    tx.update(ref, { needsReview: false })
+    logActivity(
+      groupId,
+      ActivityType.UPDATE_EXPENSE,
+      {
+        participantId,
+        expenseId,
+        data: before.title,
+        before: expenseSnapshot(before),
+        after: expenseSnapshot(after),
+      },
+      tx,
+    )
   })
 }
 
@@ -755,11 +1015,33 @@ export async function getCategories(): Promise<Category[]> {
   return CATEGORIES.map((category) => ({ ...category }))
 }
 
-/** Newest first: by date, then by when it was added. */
+/**
+ * Newest first: by date, then by time of day (an expense with a time before
+ * one without), then by when it was added.
+ */
 function byDateThenCreation(a: StoredExpense, b: StoredExpense) {
   return (
     b.expenseDate.getTime() - a.expenseDate.getTime() ||
+    (b.expenseTime ?? '').localeCompare(a.expenseTime ?? '') ||
     b.createdAt.getTime() - a.createdAt.getTime()
+  )
+}
+
+/**
+ * The group's own categories, the most used first. The list starts empty and
+ * grows as expenses name new ones.
+ */
+export async function getGroupCategoryNames(groupId: string) {
+  if (!isValidId(groupId)) return []
+  const expenses = await readActiveExpenses(groupId)
+  const counts: Record<string, number> = {}
+  for (const { categoryName } of expenses) {
+    if (!categoryName) continue
+    counts[categoryName] =
+      (Object.hasOwn(counts, categoryName) ? counts[categoryName] : 0) + 1
+  }
+  return Object.keys(counts).sort(
+    (a, b) => counts[b] - counts[a] || a.localeCompare(b),
   )
 }
 
@@ -801,8 +1083,10 @@ export async function getGroupExpenses(
   return page.map((expense) => ({
     amount: expense.amount,
     category: getCategoryById(expense.categoryId),
+    categoryName: expense.categoryName,
     createdAt: expense.createdAt,
     expenseDate: expense.expenseDate,
+    expenseTime: expense.expenseTime,
     id: expense.id,
     isReimbursement: expense.isReimbursement,
     originalAmount: expense.originalAmount,
@@ -814,6 +1098,7 @@ export async function getGroupExpenses(
     })),
     splitMode: expense.splitMode,
     title: expense.title,
+    needsReview: expense.needsReview,
     _count: { documents: activeDocuments(expense).length },
   }))
 }
@@ -866,6 +1151,7 @@ function readActivity(snapshot: DocumentSnapshot): ActivityWithSnapshots {
     participantId: data.participantId ?? null,
     expenseId: data.expenseId ?? null,
     data: data.data ?? null,
+    actorEmail: data.actorEmail ?? null,
     before: (data.before as AuditSnapshot | undefined) ?? null,
     after: (data.after as AuditSnapshot | undefined) ?? null,
   }
@@ -927,12 +1213,17 @@ export function logActivity(
   },
   tx: Transaction,
 ): ActivityWithSnapshots {
+  // When access ties the request to a participant (their own code, or their
+  // own Google account), the log names that participant, whatever the
+  // browser said.
+  const actor = currentActor()
   const activity: ActivityWithSnapshots = {
     id: randomId(),
     groupId,
     time: new Date(),
     activityType,
-    participantId: extra.participantId ?? null,
+    participantId: actor?.participantId ?? extra.participantId ?? null,
+    actorEmail: actor?.email ?? null,
     expenseId: extra.expenseId ?? null,
     data: extra.data ?? null,
     before: extra.before ?? null,

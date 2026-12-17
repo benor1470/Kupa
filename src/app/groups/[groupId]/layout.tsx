@@ -1,4 +1,5 @@
 import { cached } from '@/app/cached-functions'
+import { checkRequestGroupAccess } from '@/lib/access-request'
 import { Metadata } from 'next'
 import { PropsWithChildren } from 'react'
 import { GroupLayoutClient } from './layout.client'
@@ -11,12 +12,14 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { groupId } = await params
-  const group = await cached.getGroup(groupId)
+  // A locked group's name is only shown to those who may open it.
+  const access = await checkRequestGroupAccess(groupId).catch(() => null)
+  const group = access?.allowed ? await cached.getGroup(groupId) : null
 
   return {
     title: {
       default: group?.name ?? '',
-      template: `%s · ${group?.name} · Kupa`,
+      template: group ? `%s · ${group.name} · Kupa` : '%s · Kupa',
     },
   }
 }

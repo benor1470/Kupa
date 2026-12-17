@@ -22,6 +22,7 @@ export const ActivityType = {
   RESTORE_GROUP: 'RESTORE_GROUP',
   RESTORE_EXPENSE: 'RESTORE_EXPENSE',
   CREATE_GROUP: 'CREATE_GROUP',
+  UPDATE_ACCESS: 'UPDATE_ACCESS',
 } as const
 export type ActivityType = (typeof ActivityType)[keyof typeof ActivityType]
 
@@ -73,8 +74,12 @@ export type Expense = {
   groupId: string
   /** A calendar date, carried at UTC midnight. */
   expenseDate: Date
+  /** The time of day, "HH:MM" in the group's local time, when it was given. */
+  expenseTime: string | null
   title: string
   categoryId: number
+  /** A category the group made up itself, e.g. "אוכל". */
+  categoryName: string | null
   amount: number
   originalAmount: number | null
   originalCurrency: string | null
@@ -83,6 +88,8 @@ export type Expense = {
   isReimbursement: boolean
   splitMode: SplitMode
   createdAt: Date
+  /** Marked for someone to check, e.g. when it was imported. Shown as a star. */
+  needsReview: boolean
   notes: string | null
   /** Set when the expense is deleted. It is kept, and can be restored. */
   deletedAt: Date | null
@@ -97,4 +104,6 @@ export type Activity = {
   participantId: string | null
   expenseId: string | null
   data: string | null
+  /** The Google account that acted, when someone was signed in. */
+  actorEmail?: string | null
 }

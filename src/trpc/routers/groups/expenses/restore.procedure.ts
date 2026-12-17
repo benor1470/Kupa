@@ -1,8 +1,8 @@
 import { restoreExpense } from '@/lib/api'
-import { baseProcedure } from '@/trpc/init'
+import { groupProcedure } from '@/trpc/init'
 import { z } from 'zod'
 
-export const restoreGroupExpenseProcedure = baseProcedure
+export const restoreGroupExpenseProcedure = groupProcedure
   .input(
     z.object({
       expenseId: z.string().min(1),

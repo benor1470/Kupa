@@ -1,10 +1,10 @@
 import { scheduleGroupDeletion } from '@/lib/api'
 import { getRuntimeFeatureFlags } from '@/lib/featureFlags'
-import { baseProcedure } from '@/trpc/init'
+import { groupAdminProcedure } from '@/trpc/init'
 import { TRPCError } from '@trpc/server'
 import { z } from 'zod'
 
-export const deleteGroupProcedure = baseProcedure
+export const deleteGroupProcedure = groupAdminProcedure
   .input(
     z.object({
       groupId: z.string().min(1),

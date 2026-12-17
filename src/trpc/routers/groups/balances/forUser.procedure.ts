@@ -1,3 +1,4 @@
+import { checkGroupAccess } from '@/lib/access'
 import { getGroup, getGroupExpenses } from '@/lib/api'
 import { getBalances } from '@/lib/balances'
 import { MAX_GROUPS_PER_QUERY } from '@/lib/group-query-limits'
@@ -25,9 +26,16 @@ export const forUserBalancesProcedure = baseProcedure
         .max(MAX_GROUPS_PER_QUERY),
     }),
   )
-  .query(async ({ input: { groups } }) => {
+  .query(async ({ input: { groups }, ctx }) => {
     const balances = await Promise.all(
       groups.map(async ({ groupId, participantId }) => {
+        // Only groups this device or account may open count.
+        const access = await checkGroupAccess(
+          groupId,
+          ctx.user,
+          ctx.grantToken(groupId),
+        )
+        if (!access.allowed) return null
         const group = await getGroup(groupId)
         if (!group) return null
 

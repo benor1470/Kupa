@@ -77,6 +77,31 @@ jobs:
             -d "$(jq -n --arg n "$release" --arg r "$ruleset" '{name: $n, rulesetName: $r}')" >/dev/null
           echo "Rules published: $ruleset"
 
+      - name: Read the sign-in settings
+        id: signin
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        # Sign-in turns on only once Google sign-in is switched on in Firebase
+        # (scripts/gcp/setup-firebase-auth.sh). Until then the site works as
+        # before: the link alone opens a group.
+        run: |
+          headers=(-H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: $PROJECT_ID")
+          get() { curl -sS "$1" "${headers[@]}" 2>/dev/null || echo '{}'; }
+          google="$(get "https://identitytoolkit.googleapis.com/admin/v2/projects/$PROJECT_ID/defaultSupportedIdpConfigs/google.com" | jq -r '.enabled // false' 2>/dev/null || echo false)"
+          app="$(get "https://firebase.googleapis.com/v1beta1/projects/$PROJECT_ID/webApps" | jq -r '.apps[0].appId // empty' 2>/dev/null || true)"
+          key=""
+          if [ "$google" = true ] && [ -n "$app" ]; then
+            key="$(get "https://firebase.googleapis.com/v1beta1/projects/$PROJECT_ID/webApps/$app/config" | jq -r '.apiKey // empty' 2>/dev/null || true)"
+          fi
+          if [ -n "$key" ]; then
+            # A Firebase web API key only names the project; it is not a secret.
+            echo "env=,FIREBASE_API_KEY=$key,FIREBASE_PROJECT_ID=$PROJECT_ID" >> "$GITHUB_OUTPUT"
+            echo "Google sign-in: on" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "env=" >> "$GITHUB_OUTPUT"
+            echo "Google sign-in: off (not set up in Firebase yet)" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Deploy to Cloud Run
         run: |
           gcloud run deploy "$SERVICE" --image "${{ steps.image.outputs.image }}" \
@@ -85,7 +110,7 @@ jobs:
             --allow-unauthenticated \
             --port 3000 --memory 512Mi --cpu 1 \
             --min-instances 0 --max-instances 2 \
-            --set-env-vars "BASE_URL=$BASE_URL"
+            --set-env-vars "BASE_URL=$BASE_URL${{ steps.signin.outputs.env }}"
           url="$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')"
           echo "Deployed: $url" | tee -a "$GITHUB_STEP_SUMMARY"
           curl -sSf --retry 5 --retry-delay 5 --retry-all-errors "$url/api/health/readiness" | tee -a "$GITHUB_STEP_SUMMARY"

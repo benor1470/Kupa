@@ -1,3 +1,4 @@
+import { checkRequestGroupAccess } from '@/lib/access-request'
 import { getGroupExport } from '@/lib/api'
 import { getCurrency } from '@/lib/currency'
 import { getExpenseShares } from '@/lib/shares'
@@ -46,6 +47,8 @@ export async function GET(
   { params }: { params: Promise<{ groupId: string }> },
 ) {
   const { groupId } = await params
+  if (!(await checkRequestGroupAccess(groupId)).allowed)
+    return NextResponse.json({ error: 'Access required' }, { status: 403 })
   const data = await getGroupExport(groupId)
   const group = data && {
     ...data.group,

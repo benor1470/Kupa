@@ -1,4 +1,3 @@
-import { CategorySelector } from '@/components/category-selector'
 import { CurrencySelector } from '@/components/currency-selector'
 import { ExpenseDocumentsInput } from '@/components/expense-documents-input'
 import { SubmitButton } from '@/components/submit-button'
@@ -62,9 +61,10 @@ import {
   formatCurrency,
   getCurrencyFromGroup,
 } from '@/lib/utils'
+import { trpc } from '@/trpc/client'
 import { AppRouterOutput } from '@/trpc/routers/_app'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ChevronRight, Save } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Save } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -72,7 +72,6 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { match } from 'ts-pattern'
 import { DeletePopup } from '../../../../components/delete-popup'
-import { extractCategoryFromTitle } from '../../../../components/expense-form-actions'
 import { Textarea } from '../../../../components/ui/textarea'
 
 /**
@@ -171,7 +170,6 @@ async function persistDefaultSplittingOptions(
 
 export function ExpenseForm({
   group,
-  categories,
   expense,
   expenseId,
   onSubmit,
@@ -216,6 +214,8 @@ export function ExpenseForm({
       ? {
           title: expense.title,
           expenseDate: expense.expenseDate ?? getTodayForDateInput(),
+          expenseTime: expense.expenseTime ?? '',
+          categoryName: expense.categoryName ?? '',
           amount: amountAsDecimal(expense.amount, groupCurrency),
           originalCurrency: expense.originalCurrency ?? group.currencyCode,
           originalAmount:
@@ -249,6 +249,8 @@ export function ExpenseForm({
         ? {
             title: t('reimbursement'),
             expenseDate: getTodayForDateInput(),
+            expenseTime: getTimeNow(),
+            categoryName: '',
             amount: amountAsDecimal(
               Number(searchParams.get('amount')) || 0,
               groupCurrency,
@@ -279,6 +281,8 @@ export function ExpenseForm({
             expenseDate: searchParams.get('date')
               ? new Date(searchParams.get('date') as string)
               : getTodayForDateInput(),
+            expenseTime: searchParams.get('date') ? '' : getTimeNow(),
+            categoryName: '',
             amount: Number(searchParams.get('amount')) || 0,
             originalCurrency: group.currencyCode ?? undefined,
             originalAmount: undefined,
@@ -305,8 +309,39 @@ export function ExpenseForm({
             notes: '',
           },
   })
-  const [isCategoryLoading, setCategoryLoading] = useState(false)
   const activeUserId = useActiveUser(group.id)
+  const myParticipantId = trpc.groups.get.useQuery({ groupId: group.id }).data
+    ?.access?.participantId
+  const categoryNames =
+    trpc.groups.expenses.categoryNames.useQuery({ groupId: group.id }).data
+      ?.categoryNames ?? []
+  // Description, amount, for whom and who paid come first; the rest waits
+  // under "More details", which is open when editing.
+  const [showDetails, setShowDetails] = useState(!isCreate || isRepayment)
+  const onInvalid = (errors: Record<string, unknown>) => {
+    const detailFields = [
+      'originalCurrency',
+      'originalAmount',
+      'conversionRate',
+      'expenseDate',
+      'expenseTime',
+      'categoryName',
+      'notes',
+      'documents',
+    ]
+    if (detailFields.some((name) => name in errors)) setShowDetails(true)
+  }
+
+  // A new expense is paid by whoever adds it: the signed-in member's own
+  // participant, or else the participant chosen on this device.
+  useEffect(() => {
+    if (!isCreate || isRepayment || form.getValues('paidBy')) return
+    const payer =
+      myParticipantId ??
+      (activeUserId && activeUserId !== 'None' ? activeUserId : undefined)
+    if (payer && group.participants.some((p) => p.id === payer))
+      form.setValue('paidBy', payer)
+  }, [myParticipantId, activeUserId])
   const sendEvent = useAnalytics()
 
   const submit = async (values: ExpenseFormValues) => {
@@ -621,7 +656,7 @@ export function ExpenseForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submit)}>
+      <form onSubmit={form.handleSubmit(submit, onInvalid)}>
         <Card>
           <CardHeader>
             <CardTitle>
@@ -640,22 +675,6 @@ export function ExpenseForm({
                       placeholder={t(`${sExpense}.TitleField.placeholder`)}
                       className="text-base"
                       {...field}
-                      onBlur={async () => {
-                        field.onBlur() // avoid skipping other blur event listeners since we overwrite `field`
-                        // Skip empty titles: tabbing through the field would
-                        // otherwise spend an API call to categorise "".
-                        if (
-                          runtimeFeatureFlags.enableCategoryExtract &&
-                          field.value.trim()
-                        ) {
-                          setCategoryLoading(true)
-                          const { categoryId } = await extractCategoryFromTitle(
-                            field.value,
-                          )
-                          form.setValue('category', categoryId)
-                          setCategoryLoading(false)
-                        }
-                      }}
                     />
                   </FormControl>
                   <FormDescription>
@@ -668,229 +687,9 @@ export function ExpenseForm({
 
             <FormField
               control={form.control}
-              name="expenseDate"
-              render={({ field }) => (
-                <FormItem className="sm:order-1">
-                  <FormLabel>{t(`${sExpense}.DateField.label`)}</FormLabel>
-                  <FormControl>
-                    <Input
-                      className="date-base"
-                      type="date"
-                      defaultValue={formatDate(field.value as Date)}
-                      onChange={(event) => {
-                        return field.onChange(new Date(event.target.value))
-                      }}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(`${sExpense}.DateField.description`)}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              name="originalCurrency"
-              render={({ field: { onChange, ...field } }) => (
-                <FormItem className="sm:order-3">
-                  <FormLabel>{t(`${sExpense}.currencyField.label`)}</FormLabel>
-                  <FormControl>
-                    {group.currencyCode ? (
-                      <CurrencySelector
-                        currencies={defaultCurrencyList(locale, '')}
-                        defaultValue={form.watch(field.name) ?? ''}
-                        isLoading={false}
-                        onValueChange={(v) => onChange(v)}
-                      />
-                    ) : (
-                      <Input
-                        className="text-base"
-                        disabled={true}
-                        {...field}
-                        placeholder={group.currency}
-                      />
-                    )}
-                  </FormControl>
-                  <FormDescription>
-                    {t(`${sExpense}.currencyField.description`)}{' '}
-                    {!group.currencyCode && t('conversionUnavailable')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div
-              className={cn(
-                convertFromGroupCurrency ? 'sm:order-5' : 'sm:order-4',
-                !conversionRequired && 'max-sm:hidden sm:invisible',
-                'col-span-2 md:col-span-1 space-y-2',
-              )}
-            >
-              <FormField
-                control={form.control}
-                name="originalAmount"
-                render={({ field: { onChange, ...field } }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t(
-                        convertFromGroupCurrency
-                          ? 'originalAmountField.repaymentLabel'
-                          : 'originalAmountField.label',
-                      )}
-                    </FormLabel>
-                    <div className="flex items-baseline gap-2">
-                      <span>{originalCurrency.symbol}</span>
-                      <FormControl>
-                        <Input
-                          className={cn(
-                            'text-base max-w-[120px]',
-                            // Derived from the amount being settled: still selectable so it
-                            // can be copied, but not meant to be edited directly.
-                            convertFromGroupCurrency &&
-                              'bg-muted text-muted-foreground',
-                          )}
-                          type="text"
-                          inputMode="decimal"
-                          placeholder="0.00"
-                          readOnly={convertFromGroupCurrency}
-                          onChange={(event) => {
-                            const v = enforceCurrencyPattern(
-                              event.target.value,
-                              originalCurrency,
-                            )
-                            onChange(v)
-                          }}
-                          {...field}
-                          onFocus={(e) => {
-                            const target = e.currentTarget
-                            setTimeout(() => target.select(), 1)
-                          }}
-                        />
-                      </FormControl>
-                    </div>
-                    {convertFromGroupCurrency && (
-                      <FormDescription>
-                        {t('originalAmountField.repaymentDescription')}
-                      </FormDescription>
-                    )}
-                    <FormDescription>
-                      {isNaN(
-                        (form.getValues('expenseDate') as Date).getTime(),
-                      ) ? (
-                        t('conversionRateState.noDate')
-                      ) : form.getValues('expenseDate') &&
-                        !usingCustomConversionRate ? (
-                        <>
-                          {conversionRateMessage}
-                          {!exchangeRate.isLoading && (
-                            <Button
-                              className="h-auto py-0"
-                              // Without this the button inherits type="submit"
-                              // and refreshing the rate submits the form.
-                              type="button"
-                              variant="link"
-                              onClick={() => exchangeRate.refresh()}
-                            >
-                              {t('conversionRateState.refresh')}
-                            </Button>
-                          )}
-                        </>
-                      ) : (
-                        t('conversionRateState.customRate')
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Collapsible
-                open={usingCustomConversionRate}
-                onOpenChange={setUsingCustomConversionRate}
-              >
-                <CollapsibleTrigger asChild>
-                  <Button variant="link" className="-mx-4">
-                    {usingCustomConversionRate
-                      ? t('conversionRateField.useApi')
-                      : t('conversionRateField.useCustom')}
-                  </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <FormField
-                    control={form.control}
-                    name="conversionRate"
-                    render={({ field: { onChange, ...field } }) => (
-                      <FormItem
-                        className={`sm:order-4 ${
-                          !conversionRequired
-                            ? 'max-sm:hidden sm:invisible'
-                            : ''
-                        }`}
-                      >
-                        <FormLabel>{t('conversionRateField.label')}</FormLabel>
-                        <div className="flex items-baseline gap-2">
-                          <span>
-                            {originalCurrency.symbol} 1 = {group.currency}
-                          </span>
-                          <FormControl>
-                            <Input
-                              className="text-base max-w-[120px]"
-                              type="text"
-                              inputMode="decimal"
-                              placeholder="0.00"
-                              onChange={(event) => {
-                                const v = enforceCurrencyPattern(
-                                  event.target.value,
-                                )
-                                onChange(v)
-                              }}
-                              {...field}
-                              onFocus={(e) => {
-                                const target = e.currentTarget
-                                setTimeout(() => target.select(), 1)
-                              }}
-                            />
-                          </FormControl>
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </CollapsibleContent>
-              </Collapsible>
-            </div>
-            <FormField
-              control={form.control}
-              name="category"
-              render={({ field }) => (
-                <FormItem className="sm:order-2">
-                  <FormLabel>{t('categoryField.label')}</FormLabel>
-                  <CategorySelector
-                    categories={categories}
-                    defaultValue={
-                      form.watch(field.name) as number // may be overwritten externally
-                    }
-                    onValueChange={field.onChange}
-                    isLoading={isCategoryLoading}
-                  />
-                  <FormDescription>
-                    {t(`${sExpense}.categoryFieldDescription`)}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
               name="amount"
               render={({ field: { onChange, ...field } }) => (
-                <FormItem
-                  className={
-                    convertFromGroupCurrency ? 'sm:order-4' : 'sm:order-5'
-                  }
-                >
+                <FormItem>
                   <FormLabel>{t('amountField.label')}</FormLabel>
                   <div className="flex items-baseline gap-2">
                     <span>{group.currency}</span>
@@ -919,76 +718,6 @@ export function ExpenseForm({
                       />
                     </FormControl>
                   </div>
-                  <FormMessage />
-
-                  {!isIncome && (
-                    <FormField
-                      control={form.control}
-                      name="isReimbursement"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row gap-2 items-center space-y-0 pt-2">
-                          <FormControl>
-                            <Checkbox
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </FormControl>
-                          <div>
-                            <FormLabel>
-                              {t('isReimbursementField.label')}
-                            </FormLabel>
-                          </div>
-                        </FormItem>
-                      )}
-                    />
-                  )}
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="paidBy"
-              render={({ field }) => (
-                <FormItem className="sm:order-5">
-                  <FormLabel>{t(`${sExpense}.paidByField.label`)}</FormLabel>
-                  <Select
-                    onValueChange={field.onChange}
-                    defaultValue={getSelectedPayer(field)}
-                  >
-                    <SelectTrigger data-testid="paid-by">
-                      <SelectValue
-                        placeholder={t(`${sExpense}.paidByField.placeholder`)}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {group.participants.map(({ id, name }) => (
-                        <SelectItem key={id} value={id}>
-                          {name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormDescription>
-                    {t(`${sExpense}.paidByField.description`)}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="notes"
-              render={({ field }) => (
-                <FormItem className="sm:order-6">
-                  <FormLabel>{t('notesField.label')}</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      className="text-base"
-                      maxLength={EXPENSE_NOTES_MAX}
-                      {...field}
-                    />
-                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
@@ -1411,36 +1140,377 @@ export function ExpenseForm({
           </CardContent>
         </Card>
 
-        {runtimeFeatureFlags.enableExpenseDocuments && (
+        <Card className="mt-4">
+          <CardContent className="pt-6">
+            <FormField
+              control={form.control}
+              name="paidBy"
+              render={({ field }) => (
+                <FormItem className="">
+                  <FormLabel>{t(`${sExpense}.paidByField.label`)}</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <SelectTrigger data-testid="paid-by">
+                      <SelectValue
+                        placeholder={t(`${sExpense}.paidByField.placeholder`)}
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {group.participants.map(({ id, name }) => (
+                        <SelectItem key={id} value={id}>
+                          {name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    {t(`${sExpense}.paidByField.description`)}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </CardContent>
+        </Card>
+
+        <div className={cn(!showDetails && 'hidden')}>
           <Card className="mt-4">
             <CardHeader>
-              <CardTitle className="flex justify-between">
-                <span>{t('attachDocuments')}</span>
-              </CardTitle>
-              <CardDescription>
-                {t(`${sExpense}.attachDescription`)}
-              </CardDescription>
+              <CardTitle>{t('detailsTitle')}</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="grid sm:grid-cols-2 gap-6">
               <FormField
-                control={form.control}
-                name="documents"
-                render={({ field }) => (
-                  <ExpenseDocumentsInput
-                    documents={field.value ?? []}
-                    updateDocuments={field.onChange}
-                    onDocumentAttached={() =>
-                      sendEvent(
-                        { event: 'expense: attach document', props: {} },
-                        `/groups/${group.id}/expenses`,
-                      )
-                    }
-                  />
+                name="originalCurrency"
+                render={({ field: { onChange, ...field } }) => (
+                  <FormItem className="">
+                    <FormLabel>
+                      {t(`${sExpense}.currencyField.label`)}
+                    </FormLabel>
+                    <FormControl>
+                      {group.currencyCode ? (
+                        <CurrencySelector
+                          currencies={defaultCurrencyList(locale, '')}
+                          defaultValue={form.watch(field.name) ?? ''}
+                          isLoading={false}
+                          onValueChange={(v) => onChange(v)}
+                        />
+                      ) : (
+                        <Input
+                          className="text-base"
+                          disabled={true}
+                          {...field}
+                          placeholder={group.currency}
+                        />
+                      )}
+                    </FormControl>
+                    <FormDescription>
+                      {t(`${sExpense}.currencyField.description`)}{' '}
+                      {!group.currencyCode && t('conversionUnavailable')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
                 )}
               />
+
+              <div
+                className={cn(
+                  !conversionRequired && 'hidden',
+                  'col-span-2 md:col-span-1 space-y-2',
+                )}
+              >
+                <FormField
+                  control={form.control}
+                  name="originalAmount"
+                  render={({ field: { onChange, ...field } }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {t(
+                          convertFromGroupCurrency
+                            ? 'originalAmountField.repaymentLabel'
+                            : 'originalAmountField.label',
+                        )}
+                      </FormLabel>
+                      <div className="flex items-baseline gap-2">
+                        <span>{originalCurrency.symbol}</span>
+                        <FormControl>
+                          <Input
+                            className={cn(
+                              'text-base max-w-[120px]',
+                              // Derived from the amount being settled: still selectable so it
+                              // can be copied, but not meant to be edited directly.
+                              convertFromGroupCurrency &&
+                                'bg-muted text-muted-foreground',
+                            )}
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="0.00"
+                            readOnly={convertFromGroupCurrency}
+                            onChange={(event) => {
+                              const v = enforceCurrencyPattern(
+                                event.target.value,
+                                originalCurrency,
+                              )
+                              onChange(v)
+                            }}
+                            {...field}
+                            onFocus={(e) => {
+                              const target = e.currentTarget
+                              setTimeout(() => target.select(), 1)
+                            }}
+                          />
+                        </FormControl>
+                      </div>
+                      {convertFromGroupCurrency && (
+                        <FormDescription>
+                          {t('originalAmountField.repaymentDescription')}
+                        </FormDescription>
+                      )}
+                      <FormDescription>
+                        {isNaN(
+                          (form.getValues('expenseDate') as Date).getTime(),
+                        ) ? (
+                          t('conversionRateState.noDate')
+                        ) : form.getValues('expenseDate') &&
+                          !usingCustomConversionRate ? (
+                          <>
+                            {conversionRateMessage}
+                            {!exchangeRate.isLoading && (
+                              <Button
+                                className="h-auto py-0"
+                                // Without this the button inherits type="submit"
+                                // and refreshing the rate submits the form.
+                                type="button"
+                                variant="link"
+                                onClick={() => exchangeRate.refresh()}
+                              >
+                                {t('conversionRateState.refresh')}
+                              </Button>
+                            )}
+                          </>
+                        ) : (
+                          t('conversionRateState.customRate')
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Collapsible
+                  open={usingCustomConversionRate}
+                  onOpenChange={setUsingCustomConversionRate}
+                >
+                  <CollapsibleTrigger asChild>
+                    <Button variant="link" className="-mx-4">
+                      {usingCustomConversionRate
+                        ? t('conversionRateField.useApi')
+                        : t('conversionRateField.useCustom')}
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <FormField
+                      control={form.control}
+                      name="conversionRate"
+                      render={({ field: { onChange, ...field } }) => (
+                        <FormItem
+                          className={!conversionRequired ? 'hidden' : ''}
+                        >
+                          <FormLabel>
+                            {t('conversionRateField.label')}
+                          </FormLabel>
+                          <div className="flex items-baseline gap-2">
+                            <span>
+                              {originalCurrency.symbol} 1 = {group.currency}
+                            </span>
+                            <FormControl>
+                              <Input
+                                className="text-base max-w-[120px]"
+                                type="text"
+                                inputMode="decimal"
+                                placeholder="0.00"
+                                onChange={(event) => {
+                                  const v = enforceCurrencyPattern(
+                                    event.target.value,
+                                  )
+                                  onChange(v)
+                                }}
+                                {...field}
+                                onFocus={(e) => {
+                                  const target = e.currentTarget
+                                  setTimeout(() => target.select(), 1)
+                                }}
+                              />
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </CollapsibleContent>
+                </Collapsible>
+              </div>
+              <FormField
+                control={form.control}
+                name="expenseDate"
+                render={({ field }) => (
+                  <FormItem className="">
+                    <FormLabel>{t(`${sExpense}.DateField.label`)}</FormLabel>
+                    <FormControl>
+                      <Input
+                        className="date-base"
+                        type="date"
+                        defaultValue={formatDate(field.value as Date)}
+                        onChange={(event) => {
+                          return field.onChange(new Date(event.target.value))
+                        }}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t(`${sExpense}.DateField.description`)}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="expenseTime"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('timeField.label')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        className="text-base w-auto"
+                        type="time"
+                        {...field}
+                        value={field.value ?? ''}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="categoryName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('groupCategoryField.label')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        className="text-base"
+                        list="group-category-names"
+                        maxLength={50}
+                        placeholder={t('groupCategoryField.placeholder')}
+                        {...field}
+                        value={field.value ?? ''}
+                      />
+                    </FormControl>
+                    <datalist id="group-category-names">
+                      {categoryNames.map((name) => (
+                        <option key={name} value={name} />
+                      ))}
+                    </datalist>
+                    {categoryNames.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {categoryNames.slice(0, 12).map((name) => (
+                          <Button
+                            key={name}
+                            type="button"
+                            size="sm"
+                            variant={
+                              field.value === name ? 'default' : 'secondary'
+                            }
+                            className="h-7 rounded-full px-3"
+                            onClick={() =>
+                              form.setValue(
+                                'categoryName',
+                                field.value === name ? '' : name,
+                                { shouldDirty: true },
+                              )
+                            }
+                          >
+                            {name}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                    <FormDescription>
+                      {t('groupCategoryField.description')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="notes"
+                render={({ field }) => (
+                  <FormItem className="">
+                    <FormLabel>{t('notesField.label')}</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        className="text-base"
+                        maxLength={EXPENSE_NOTES_MAX}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {!isIncome && (
+                <FormField
+                  control={form.control}
+                  name="isReimbursement"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row gap-2 items-center space-y-0 pt-2">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                      <div>
+                        <FormLabel>{t('isReimbursementField.label')}</FormLabel>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+              )}
             </CardContent>
           </Card>
-        )}
+
+          {runtimeFeatureFlags.enableExpenseDocuments && (
+            <Card className="mt-4">
+              <CardHeader>
+                <CardTitle className="flex justify-between">
+                  <span>{t('attachDocuments')}</span>
+                </CardTitle>
+                <CardDescription>
+                  {t(`${sExpense}.attachDescription`)}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <FormField
+                  control={form.control}
+                  name="documents"
+                  render={({ field }) => (
+                    <ExpenseDocumentsInput
+                      documents={field.value ?? []}
+                      updateDocuments={field.onChange}
+                      onDocumentAttached={() =>
+                        sendEvent(
+                          { event: 'expense: attach document', props: {} },
+                          `/groups/${group.id}/expenses`,
+                        )
+                      }
+                    />
+                  )}
+                />
+              </CardContent>
+            </Card>
+          )}
+        </div>
 
         <div className="flex flex-col sm:flex-row mt-4 gap-2">
           <SubmitButton
@@ -1450,6 +1520,19 @@ export function ExpenseForm({
             <Save className="w-4 h-4 mr-2" />
             {t(isCreate ? 'create' : 'save')}
           </SubmitButton>
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full sm:w-auto"
+            onClick={() => setShowDetails((shown) => !shown)}
+          >
+            {showDetails ? (
+              <ChevronUp className="w-4 h-4 me-2" />
+            ) : (
+              <ChevronDown className="w-4 h-4 me-2" />
+            )}
+            {t(showDetails ? 'lessDetails' : 'moreDetails')}
+          </Button>
           {!isCreate && onDelete && (
             <DeletePopup
               onDelete={async () => {
@@ -1468,6 +1551,13 @@ export function ExpenseForm({
       </form>
     </Form>
   )
+}
+
+/** The time now, "HH:MM" on this device's clock. */
+function getTimeNow() {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(now.getHours())}:${pad(now.getMinutes())}`
 }
 
 function formatDate(date?: Date) {

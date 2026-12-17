@@ -1,4 +1,5 @@
 import { createTRPCRouter } from '@/trpc/init'
+import { groupAccessRouter } from '@/trpc/routers/groups/access'
 import { activitiesRouter } from '@/trpc/routers/groups/activities'
 import { groupBalancesRouter } from '@/trpc/routers/groups/balances'
 import { createGroupProcedure } from '@/trpc/routers/groups/create.procedure'
@@ -16,6 +17,7 @@ export const groupsRouter = createTRPCRouter({
   balances: groupBalancesRouter,
   stats: groupStatsRouter,
   activities: activitiesRouter,
+  access: groupAccessRouter,
 
   get: getGroupProcedure,
   getDetails: getGroupDetailsProcedure,

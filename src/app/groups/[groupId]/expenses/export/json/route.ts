@@ -1,3 +1,4 @@
+import { checkRequestGroupAccess } from '@/lib/access-request'
 import { getGroupExport } from '@/lib/api'
 import { create as contentDisposition } from 'content-disposition'
 import { NextResponse } from 'next/server'
@@ -7,6 +8,8 @@ export async function GET(
   { params }: { params: Promise<{ groupId: string }> },
 ) {
   const { groupId } = await params
+  if (!(await checkRequestGroupAccess(groupId)).allowed)
+    return NextResponse.json({ error: 'Access required' }, { status: 403 })
   const data = await getGroupExport(groupId)
   if (!data)
     return NextResponse.json({ error: 'Invalid group ID' }, { status: 404 })
@@ -22,7 +25,10 @@ export async function GET(
       id: expense.id,
       createdAt: expense.createdAt,
       expenseDate: expense.expenseDate,
+      expenseTime: expense.expenseTime,
       title: expense.title,
+      categoryName: expense.categoryName,
+      needsReview: expense.needsReview,
       category: expense.category && {
         grouping: expense.category.grouping,
         name: expense.category.name,

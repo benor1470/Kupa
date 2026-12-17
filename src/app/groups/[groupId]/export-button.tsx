@@ -8,14 +8,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAnalytics } from '@/lib/analytics/context'
-import { Download, FileDown, FileJson } from 'lucide-react'
+import { Download, FileDown, FileJson, FileText } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 export default function ExportButton({ groupId }: { groupId: string }) {
   const t = useTranslations('Expenses')
   const sendEvent = useAnalytics()
-  const trackExport = (format: 'csv' | 'json') =>
+  const trackExport = (format: 'csv' | 'json' | 'text') =>
     sendEvent(
       { event: 'group: export expenses', props: { format } },
       `/groups/${groupId}/expenses`,
@@ -28,6 +28,20 @@ export default function ExportButton({ groupId }: { groupId: string }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
+        <DropdownMenuItem asChild>
+          <Link
+            prefetch={false}
+            href={`/groups/${groupId}/expenses/export/text`}
+            target="_blank"
+            title={t('exportText')}
+            onClick={() => trackExport('text')}
+          >
+            <div className="flex items-center gap-2">
+              <FileText className="w-4 h-4" />
+              <p>{t('exportText')}</p>
+            </div>
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link
             prefetch={false}

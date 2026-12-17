@@ -19,6 +19,7 @@ Spliit is a free and open source alternative to Splitwise. You can either use th
 - [x] Search for expenses in a group [(#51)](https://github.com/spliit-app/spliit/issues/51)
 - [x] Upload and attach images to expenses [(#63)](https://github.com/spliit-app/spliit/issues/63)
 - [x] Create expense by scanning a receipt [(#23)](https://github.com/spliit-app/spliit/issues/23)
+- [x] Append-only audit trail: nothing is deleted, every change is logged with its before and after
 
 ### Possible incoming features
 
@@ -167,6 +168,26 @@ The application has a health check endpoint that can be used to check if the app
 - `GET /api/health/readiness` or `GET /api/health` - Check if the application is ready to serve requests, including database connectivity.
 - `GET /api/health/liveness` - Check if the application is running, but not necessarily ready to serve requests.
 
+## Audit trail
+
+Nothing in a group is ever deleted from the database:
+
+- Deleting an expense marks it as deleted. It is left out of the expense list,
+  balances, stats and CSV export, and can be restored from the Activity tab.
+- Participants are never removed from a group: they can be renamed, and new
+  ones added. Taking a participant out of an expense's split, or a document
+  off an expense, marks them as removed.
+- Expenses never repeat on their own: there are no recurring expenses.
+- Every change (group or expense created, edited, deleted or restored) is
+  recorded in the Activity tab with the full record before and after it, and
+  the Activity tab shows what changed.
+- The database itself refuses to delete rows from the app's tables, to empty
+  them with `TRUNCATE`, or to change a recorded activity (see the
+  `append_only_audit` and `forbid_truncate` migrations). To really delete data,
+  an administrator has to drop those triggers first.
+
+The JSON export includes the deleted expenses and the full activity log.
+
 ## Configuration
 
 Every variable below is read at runtime. For a container deployment, set them in
@@ -242,36 +263,17 @@ S3_UPLOAD_ENDPOINT=http://localhost:9000
 
 ### Group deletion
 
-You can let users delete their groups. Deleting a group only schedules it for
-deletion: it can be restored for 30 days. Groups whose grace period has ended
-are then permanently deleted, along with their uploaded documents, by
-`GET /api/cron/purge-deleted-groups`, which has to be called on a schedule
-(daily is enough). Without that scheduled call, nothing is ever deleted, which
-is why the feature is disabled by default.
-
-To enable it, set both variables below, then schedule the call:
+You can let users delete their groups:
 
 ```.env
 ENABLE_GROUP_DELETION=true
-CRON_SECRET=a-long-random-string
 ```
 
-```sh
-curl -H "Authorization: Bearer $CRON_SECRET" https://your-instance/api/cron/purge-deleted-groups
-```
-
-On Vercel, `vercel.json` already schedules this call daily as a
-[cron job](https://vercel.com/docs/cron-jobs), which sends the header
-automatically. The response lists the purged groups; it has a 500 status when
-some failed, in which case they are retried on the next call.
-
-Once its deletion date has passed, a group can no longer be restored, even if
-it has not been purged yet. If you disable the feature later, groups that were
-already scheduled can still be restored, and are still purged as long as the
-call keeps being made.
-
-If expense documents are enabled, the S3 credentials also need the
-`s3:DeleteObject` permission on the bucket.
+Deleting a group only schedules it for deletion: it can be restored for 30
+days. After that, the group is hidden, but nothing is deleted: its data and
+uploaded documents stay in the database (see [Audit trail](#audit-trail)).
+If you disable the feature later, groups that were already scheduled can still
+be restored until their deletion date.
 
 ### Create expense from receipt
 

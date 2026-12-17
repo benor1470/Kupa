@@ -6,6 +6,7 @@ import {
 } from '@/app/groups/[groupId]/activity/activity-item'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getWeekStartsOn, isSameWeek } from '@/lib/date-groups'
+import { getCurrencyFromGroup } from '@/lib/utils'
 import { trpc } from '@/trpc/client'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useLocale, useTranslations } from 'next-intl'
@@ -108,7 +109,11 @@ export function ActivityList() {
   )
   const { ref: loadingRef, inView } = useInView()
 
+  const { data: categoriesData } = trpc.categories.list.useQuery()
+
   const activities = activitiesData?.pages.flatMap((page) => page.activities)
+  // Everyone the group has ever had, so removed participants keep their name.
+  const participants = activitiesData?.pages.at(-1)?.participants ?? []
   const hasMore = activitiesData?.pages.at(-1)?.hasMore ?? false
 
   useEffect(() => {
@@ -121,6 +126,13 @@ export function ActivityList() {
     activities,
     weekStartsOn,
   )
+  const currency = getCurrencyFromGroup(group)
+  const participantName = (id: string) =>
+    participants.find((p) => p.id === id)?.name ?? t('someone')
+  const categoryName = (id: number) => {
+    const category = categoriesData?.categories.find((c) => c.id === id)
+    return category ? `${category.grouping} / ${category.name}` : String(id)
+  }
 
   return activities.length > 0 ? (
     <>
@@ -144,9 +156,7 @@ export function ActivityList() {
             {groupActivities.map((activity) => {
               const participant =
                 activity.participantId !== null
-                  ? group.participants.find(
-                      (p) => p.id === activity.participantId,
-                    )
+                  ? participants.find((p) => p.id === activity.participantId)
                   : undefined
               return (
                 <ActivityItem
@@ -155,6 +165,9 @@ export function ActivityList() {
                   activity={activity}
                   participant={participant}
                   dateStyle={dateStyle}
+                  currency={currency}
+                  participantName={participantName}
+                  categoryName={categoryName}
                 />
               )
             })}

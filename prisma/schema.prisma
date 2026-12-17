@@ -33,6 +33,8 @@ model Participant {
   groupId         String
   expensesPaidBy  Expense[]
   expensesPaidFor ExpensePaidFor[]
+  // Participants are never deleted: removing one from a group only marks it.
+  deletedAt       DateTime?
 }
 
 model Category {
@@ -66,6 +68,13 @@ model Expense {
   recurrenceRule         RecurrenceRule?       @default(NONE)
   recurringExpenseLink   RecurringExpenseLink?
   recurringExpenseLinkId String?
+
+  // Expenses are never deleted: deleting one only marks it, so it is left out
+  // of lists and balances but kept, and can be restored.
+  deletedAt   DateTime?
+  deletedById String?
+
+  @@index([groupId, deletedAt])
 }
 
 model ExpenseDocument {
@@ -75,6 +84,8 @@ model ExpenseDocument {
   height    Int
   Expense   Expense? @relation(fields: [expenseId], references: [id])
   expenseId String?
+  // Set when the document is removed from its expense. It is kept, not deleted.
+  removedAt DateTime?
 }
 
 enum SplitMode {
@@ -99,6 +110,9 @@ model RecurringExpenseLink {
   // and weekly.
   // A 31st clamps in February and returns to the 31st in March.
   anchorDay            Int?
+  // Set when the series is stopped (recurrence switched off, or the expense
+  // deleted) before its next occurrence was created. The link is kept.
+  cancelledAt          DateTime?
 
   @@index([groupId])
   @@index([groupId, nextExpenseCreatedAt, nextExpenseDate(sort: Desc)])
@@ -118,6 +132,9 @@ model ExpensePaidFor {
   expenseId     String
   participantId String
   shares        Int         @default(1)
+  // Set when the participant is taken out of the split. The row is kept, and
+  // the old split stays in the activity log.
+  removedAt     DateTime?
 
   @@id([expenseId, participantId])
 }
@@ -131,6 +148,10 @@ model Activity {
   participantId String?
   expenseId     String?
   data          String?
+  // Full snapshots of the record before and after the change (see
+  // src/lib/audit.ts). Activities are append-only: never updated or deleted.
+  before        Json?
+  after         Json?
 }
 
 enum ActivityType {
@@ -140,4 +161,6 @@ enum ActivityType {
   DELETE_EXPENSE
   SCHEDULE_GROUP_DELETION
   RESTORE_GROUP
+  RESTORE_EXPENSE
+  CREATE_GROUP
 }

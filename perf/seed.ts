@@ -149,12 +149,16 @@ async function main() {
   try {
     // RESTART IDENTITY CASCADE, but never on Category (populated by migration
     // 20240108194443_add_categories -- expenses reference it) or on
-    // _prisma_migrations.
+    // _prisma_migrations. The app's tables refuse TRUNCATE (see migration
+    // 20261217010000_forbid_truncate); this throwaway benchmark database is
+    // the one place emptied anyway, with triggers off for this session only.
     await client.query(`
+      SET session_replication_role = replica;
       TRUNCATE TABLE
         "ExpensePaidFor", "ExpenseDocument", "RecurringExpenseLink",
         "Activity", "Expense", "Participant", "Group"
-      RESTART IDENTITY CASCADE
+      RESTART IDENTITY CASCADE;
+      SET session_replication_role = DEFAULT;
     `)
 
     const { rows: categories } = await client.query<{ id: number }>(

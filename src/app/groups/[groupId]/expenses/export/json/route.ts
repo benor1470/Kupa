@@ -7,8 +7,11 @@ export async function GET(
   { params }: { params: Promise<{ groupId: string }> },
 ) {
   const { groupId } = await params
-  const group = await prisma.group.findUnique({
-    where: { id: groupId },
+  const group = await prisma.group.findFirst({
+    where: {
+      id: groupId,
+      OR: [{ deleteAt: null }, { deleteAt: { gt: new Date() } }],
+    },
     select: {
       id: true,
       name: true,
@@ -16,6 +19,7 @@ export async function GET(
       currency: true,
       currencyCode: true,
       expenses: {
+        where: { deletedAt: null },
         select: {
           id: true,
           createdAt: true,
@@ -27,7 +31,10 @@ export async function GET(
           originalCurrency: true,
           conversionRate: true,
           paidById: true,
-          paidFor: { select: { participantId: true, shares: true } },
+          paidFor: {
+            where: { removedAt: null },
+            select: { participantId: true, shares: true },
+          },
           isReimbursement: true,
           splitMode: true,
           recurrenceRule: true,
@@ -35,7 +42,7 @@ export async function GET(
         },
         orderBy: [{ expenseDate: 'asc' }, { createdAt: 'asc' }],
       },
-      participants: { select: { id: true, name: true } },
+      participants: { select: { id: true, name: true, deletedAt: true } },
       activities: {
         select: {
           id: true,
@@ -44,6 +51,8 @@ export async function GET(
           participantId: true,
           expenseId: true,
           data: true,
+          before: true,
+          after: true,
         },
         orderBy: { time: 'asc' },
       },
@@ -52,12 +61,42 @@ export async function GET(
   if (!group)
     return NextResponse.json({ error: 'Invalid group ID' }, { status: 404 })
 
+  // Kept for the audit trail: the deleted expenses, as they were when deleted.
+  // Their full history is in the activities' before and after snapshots.
+  const deletedExpenses = await prisma.expense.findMany({
+    where: { groupId, deletedAt: { not: null } },
+    select: {
+      id: true,
+      createdAt: true,
+      deletedAt: true,
+      deletedById: true,
+      expenseDate: true,
+      title: true,
+      amount: true,
+      originalAmount: true,
+      originalCurrency: true,
+      conversionRate: true,
+      paidById: true,
+      paidFor: {
+        where: { removedAt: null },
+        select: { participantId: true, shares: true },
+      },
+      isReimbursement: true,
+      splitMode: true,
+      notes: true,
+    },
+    orderBy: { deletedAt: 'asc' },
+  })
+
   const date = new Date().toISOString().split('T')[0]
   const filename = `Spliit Export - ${date}`
-  return NextResponse.json(group, {
-    headers: {
-      'content-type': 'application/json',
-      'content-disposition': contentDisposition(`${filename}.json`),
+  return NextResponse.json(
+    { ...group, deletedExpenses },
+    {
+      headers: {
+        'content-type': 'application/json',
+        'content-disposition': contentDisposition(`${filename}.json`),
+      },
     },
-  })
+  )
 }

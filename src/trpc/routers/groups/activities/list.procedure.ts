@@ -1,4 +1,4 @@
-import { getActivities } from '@/lib/api'
+import { getActivities, getAllGroupParticipants } from '@/lib/api'
 import { baseProcedure } from '@/trpc/init'
 import { z } from 'zod'
 
@@ -11,12 +11,13 @@ export const listGroupActivitiesProcedure = baseProcedure
     }),
   )
   .query(async ({ input: { groupId, cursor, limit } }) => {
-    const activities = await getActivities(groupId, {
-      offset: cursor,
-      length: limit + 1,
-    })
+    const [activities, participants] = await Promise.all([
+      getActivities(groupId, { offset: cursor, length: limit + 1 }),
+      getAllGroupParticipants(groupId),
+    ])
     return {
       activities: activities.slice(0, limit),
+      participants,
       hasMore: !!activities[limit],
       nextCursor: cursor + limit,
     }

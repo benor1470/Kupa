@@ -19,6 +19,8 @@ concurrency:
 
 env:
   # The Google Cloud project, as named when it was set up.
+  # Project kupa-split (number 122467065553). Repository variables
+  # GCP_PROJECT_ID and GCP_PROJECT_NUMBER override these. Neither is a secret.
   PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'kupa-split' }}
   REGION: europe-west1
   SERVICE: spliit
@@ -30,7 +32,7 @@ jobs:
     steps:
       - name: Check configuration
         env:
-          PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
+          PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER || '122467065553' }}
         run: |
           if [ -z "$PROJECT_NUMBER" ]; then
             echo "::error::Set the repository variable GCP_PROJECT_NUMBER (printed by scripts/gcp/setup-github-deploy.sh)."
@@ -44,7 +46,7 @@ jobs:
         id: auth
         uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/spliit
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER || '122467065553' }}/locations/global/workloadIdentityPools/github/providers/spliit
           service_account: github-deployer@${{ vars.GCP_PROJECT_ID || 'kupa-split' }}.iam.gserviceaccount.com
           token_format: access_token
 

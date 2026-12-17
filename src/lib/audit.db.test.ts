@@ -62,7 +62,6 @@ describeDb('append-only audit (database)', () => {
         isReimbursement: false,
         documents: [],
         notes: undefined,
-        recurrenceRule: 'NONE',
         ...overrides,
       }) as ExpenseFormValues
     return { group, ben, yuval, asaf, values }
@@ -131,42 +130,44 @@ describeDb('append-only audit (database)', () => {
     ])
   })
 
-  it('marks a removed participant as deleted, and keeps one with expenses', async () => {
-    const { group, ben, yuval, asaf, values } = await setUp()
-    await createExpense(
-      values({
-        paidFor: [
-          { participant: ben, shares: 1 },
-          { participant: yuval, shares: 1 },
-        ],
-      }),
-      group.id,
-      ben,
-    )
-
-    await expect(
-      updateGroup(group.id, {
-        name: 'Palermo',
-        information: '',
-        currency: '€',
-        currencyCode: 'EUR',
-        participants: [{ id: ben, name: 'Ben' }],
-      }),
-    ).rejects.toThrow(/cannot be removed/)
-
-    await updateGroup(group.id, {
+  it('never removes a participant, but renames and adds them', async () => {
+    const { group, ben, yuval, asaf } = await setUp()
+    const form = (participants: { id?: string; name: string }[]) => ({
       name: 'Palermo',
       information: '',
       currency: '€',
       currencyCode: 'EUR',
-      participants: [
+      participants,
+    })
+
+    // Asaf has no expenses, and still cannot be removed.
+    await expect(
+      updateGroup(
+        group.id,
+        form([
+          { id: ben, name: 'Ben' },
+          { id: yuval, name: 'Yuval' },
+        ]),
+      ),
+    ).rejects.toThrow(/cannot be removed/)
+
+    await updateGroup(
+      group.id,
+      form([
         { id: ben, name: 'Ben' },
         { id: yuval, name: 'Yuval' },
-      ],
-    })
-    expect((await getGroup(group.id))?.participants).toHaveLength(2)
-    const removed = await prisma.participant.findUnique({ where: { id: asaf } })
-    expect(removed?.deletedAt).not.toBeNull()
+        { id: asaf, name: 'Asaf L.' },
+        { name: 'Noa' },
+      ]),
+    )
+    const participants = (await getGroup(group.id))?.participants ?? []
+    expect(participants.map((p) => p.name).sort()).toEqual([
+      'Asaf L.',
+      'Ben',
+      'Noa',
+      'Yuval',
+    ])
+    expect(participants.every((p) => p.deletedAt === null)).toBe(true)
   })
 
   it('has the database refuse deletes, and changes to the log', async () => {
@@ -188,5 +189,11 @@ describeDb('append-only audit (database)', () => {
     await expect(
       prisma.activity.deleteMany({ where: { groupId: group.id } }),
     ).rejects.toThrow(/append-only/)
+    for (const table of ['Expense', 'Activity', 'Participant']) {
+      await expect(
+        prisma.$executeRawUnsafe(`TRUNCATE TABLE "${table}" CASCADE`),
+      ).rejects.toThrow(/append-only/)
+    }
+    expect(await prisma.expense.count({ where: { id: expense.id } })).toBe(1)
   })
 })

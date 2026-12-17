@@ -18,11 +18,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from '@/components/ui/hover-card'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -55,7 +50,6 @@ export type Props = {
     groupFormValues: GroupFormValues,
     participantId?: string,
   ) => Promise<void>
-  protectedParticipantIds?: string[]
   /** Resolved on the server, since the runtime variable is not public. */
   defaultCurrencyCode?: string
   /** Whether to offer deleting the group (ENABLE_GROUP_DELETION). */
@@ -65,7 +59,6 @@ export type Props = {
 export function GroupForm({
   group,
   onSubmit,
-  protectedParticipantIds = [],
   defaultCurrencyCode = 'USD',
   enableGroupDeletion = false,
 }: Props) {
@@ -279,28 +272,9 @@ export function GroupForm({
                               {...field}
                               placeholder={t('Participants.new')}
                             />
-                            {item.id &&
-                            protectedParticipantIds.includes(item.id) ? (
-                              <HoverCard>
-                                <HoverCardTrigger>
-                                  <Button
-                                    variant="ghost"
-                                    className="text-destructive-"
-                                    type="button"
-                                    size="icon"
-                                    disabled
-                                  >
-                                    <Trash2 className="w-4 h-4 text-destructive opacity-50" />
-                                  </Button>
-                                </HoverCardTrigger>
-                                <HoverCardContent
-                                  align="end"
-                                  className="text-sm"
-                                >
-                                  {t('Participants.protectedParticipant')}
-                                </HoverCardContent>
-                              </HoverCard>
-                            ) : (
+                            {/* Saved participants stay in the group for good;
+                                only a row added in this edit can be taken out. */}
+                            {!item.id && (
                               <Button
                                 variant="ghost"
                                 className="text-destructive"

@@ -174,14 +174,17 @@ Nothing in a group is ever deleted from the database:
 
 - Deleting an expense marks it as deleted. It is left out of the expense list,
   balances, stats and CSV export, and can be restored from the Activity tab.
-- Removing a participant from a group, a participant from an expense's split,
-  or a document from an expense marks them as removed.
+- Participants are never removed from a group: they can be renamed, and new
+  ones added. Taking a participant out of an expense's split, or a document
+  off an expense, marks them as removed.
+- Expenses never repeat on their own: there are no recurring expenses.
 - Every change (group or expense created, edited, deleted or restored) is
   recorded in the Activity tab with the full record before and after it, and
   the Activity tab shows what changed.
-- The database itself refuses to delete rows from the app's tables, or to
-  change a recorded activity (see the `append_only_audit` migration). To really
-  delete data, an administrator has to drop those triggers first.
+- The database itself refuses to delete rows from the app's tables, to empty
+  them with `TRUNCATE`, or to change a recorded activity (see the
+  `append_only_audit` and `forbid_truncate` migrations). To really delete data,
+  an administrator has to drop those triggers first.
 
 The JSON export includes the deleted expenses and the full activity log.
 

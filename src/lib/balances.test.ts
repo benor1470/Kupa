@@ -397,3 +397,65 @@ describe('split modes', () => {
     ).toBe(-100)
   })
 })
+
+describe('fewest transfers', () => {
+  const totals = (entries: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(entries).map(([id, total]) => [
+        id,
+        { paid: Math.max(total, 0), paidFor: Math.max(-total, 0), total },
+      ]),
+    )
+
+  it('pairs people whose balances cancel out', () => {
+    // A plain greedy pass needs 3 transfers here; 2 are enough.
+    const reimbursements = getSuggestedReimbursements(
+      totals({ a: 500, b: 300, c: -300, d: -500 }),
+    )
+    expect(reimbursements).toHaveLength(2)
+    expect(reimbursements).toEqual(
+      expect.arrayContaining([
+        { from: 'd', to: 'a', amount: 500 },
+        { from: 'c', to: 'b', amount: 300 },
+      ]),
+    )
+  })
+
+  it('finds groups of three that cancel out', () => {
+    const reimbursements = getSuggestedReimbursements(
+      totals({ a: 400, b: -100, c: -300, d: 700, e: -200, f: -500 }),
+    )
+    // {a, b, c} and {d, e, f} each settle in 2 transfers.
+    expect(reimbursements).toHaveLength(4)
+  })
+
+  it('never needs more than one transfer fewer than people, and settles everyone', () => {
+    const random = makeRandom(4242)
+    for (let run = 0; run < 300; run++) {
+      const count = 2 + random(9)
+      const values = Array.from({ length: count - 1 }, () =>
+        random(3) === 0 ? 0 : (random(2) ? 1 : -1) * (1 + random(20)) * 100,
+      )
+      values.push(-values.reduce((sum, value) => sum + value, 0))
+      const balances = totals(
+        Object.fromEntries(values.map((value, index) => [`p${index}`, value])),
+      )
+      const reimbursements = getSuggestedReimbursements(balances)
+
+      const nonZero = values.filter((value) => value !== 0).length
+      expect(reimbursements.length).toBeLessThanOrEqual(
+        Math.max(nonZero - 1, 0),
+      )
+
+      const left: Record<string, number> = Object.fromEntries(
+        values.map((value, index) => [`p${index}`, value]),
+      )
+      for (const { from, to, amount } of reimbursements) {
+        expect(amount).toBeGreaterThan(0)
+        left[from] += amount
+        left[to] -= amount
+      }
+      for (const value of Object.values(left)) expect(value + 0).toBe(0)
+    }
+  })
+})

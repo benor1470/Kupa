@@ -36,8 +36,15 @@ if [ "${ENABLE_PITR:-0}" = "1" ]; then
 fi
 
 echo "== Docker image repository, keeps only the 3 newest images (free storage is 0.5 GB)"
+# Right after the API is turned on, Google can refuse this for a minute or two,
+# so it tries a few times before giving up.
 if ! gcloud artifacts repositories describe spliit --location="$REGION" >/dev/null 2>&1; then
-  gcloud artifacts repositories create spliit --repository-format=docker --location="$REGION"
+  for try in 1 2 3 4 5 6; do
+    gcloud artifacts repositories create spliit --repository-format=docker \
+      --location="$REGION" && break
+    [ "$try" = 6 ] && exit 1
+    echo "(not ready yet, trying again in 20 seconds)"; sleep 20
+  done
 fi
 cat > /tmp/spliit-cleanup.json <<'JSON'
 [
@@ -71,9 +78,12 @@ gcloud projects remove-iam-policy-binding "$PROJECT_ID" \
 
 echo "== Let Cloud Build build and store the app image"
 PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+# Only needed to build in Cloud Shell; GitHub builds the image itself. The
+# account may not exist in a new project, so a failure here doesn't stop setup.
 gcloud projects add-iam-policy-binding "$PROJECT_ID" \
   --member="serviceAccount:$PROJECT_NUMBER-compute@developer.gserviceaccount.com" \
-  --role=roles/cloudbuild.builds.builder --condition=None >/dev/null
+  --role=roles/cloudbuild.builds.builder --condition=None >/dev/null \
+  || echo "(skipped: Cloud Build account not found; not needed for GitHub deploys)"
 
 echo "== Budget alert at 1 (in your billing currency) for this project"
 gcloud billing budgets create --billing-account="$BILLING_ACCOUNT" \

@@ -9,7 +9,7 @@
 set -euo pipefail
 
 : "${BILLING_ACCOUNT:?Set BILLING_ACCOUNT to a billing account in good standing (gcloud billing accounts list)}"
-PROJECT_ID="${PROJECT_ID:-split-helm2yaml}"
+PROJECT_ID="${PROJECT_ID:-kupa-split}"
 REGION="${REGION:-europe-west1}"   # Cloud Run domain mapping + Firestore both available here
 
 echo "== Project $PROJECT_ID"

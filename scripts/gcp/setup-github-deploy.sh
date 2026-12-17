@@ -10,11 +10,11 @@
 # The deployer cannot read or change the data: the app's own account does that,
 # and it cannot delete anything.
 #
-# Optional: PROJECT_ID (default split-helm2yaml; use the one setup-gcp.sh made), REPO (default benor1470/kupa),
+# Optional: PROJECT_ID (default kupa-split; use the one setup-gcp.sh made), REPO (default benor1470/kupa),
 #           BRANCH (default deploy)
 set -euo pipefail
 
-PROJECT_ID="${PROJECT_ID:-split-helm2yaml}"
+PROJECT_ID="${PROJECT_ID:-kupa-split}"
 REPO="${REPO:-benor1470/kupa}"
 BRANCH="${BRANCH:-deploy}"
 POOL=github

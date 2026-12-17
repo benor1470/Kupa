@@ -75,35 +75,6 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" \
   --member="serviceAccount:$PROJECT_NUMBER-compute@developer.gserviceaccount.com" \
   --role=roles/cloudbuild.builds.builder --condition=None >/dev/null
 
-echo "== Deploys from GitHub Actions (Workload Identity Federation, no keys)"
-GH_REPO="${GH_REPO:-benor1470/spliit}"
-DEPLOYER="spliit-deployer@$PROJECT_ID.iam.gserviceaccount.com"
-gcloud iam service-accounts describe "$DEPLOYER" >/dev/null 2>&1 || \
-  gcloud iam service-accounts create spliit-deployer --display-name="Spliit deploys from GitHub"
-for role in roles/run.admin roles/artifactregistry.writer; do
-  gcloud projects add-iam-policy-binding "$PROJECT_ID" \
-    --member="serviceAccount:$DEPLOYER" --role="$role" --condition=None >/dev/null
-done
-# The deployer may start the service as spliit-run, and nothing more.
-gcloud iam service-accounts add-iam-policy-binding "$SA" \
-  --member="serviceAccount:$DEPLOYER" --role=roles/iam.serviceAccountUser >/dev/null
-gcloud iam workload-identity-pools describe github --location=global >/dev/null 2>&1 || \
-  gcloud iam workload-identity-pools create github --location=global \
-    --display-name="GitHub Actions"
-gcloud iam workload-identity-pools providers describe github --location=global \
-  --workload-identity-pool=github >/dev/null 2>&1 || \
-  gcloud iam workload-identity-pools providers create-oidc github --location=global \
-    --workload-identity-pool=github --display-name="GitHub" \
-    --issuer-uri="https://token.actions.githubusercontent.com" \
-    --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
-    --attribute-condition="assertion.repository=='$GH_REPO'"
-# Only workflows in $GH_REPO can act as the deployer.
-gcloud iam service-accounts add-iam-policy-binding "$DEPLOYER" \
-  --role=roles/iam.workloadIdentityUser \
-  --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$GH_REPO" \
-  >/dev/null
-WIF_PROVIDER="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/github"
-
 echo "== Budget alert at 1 (in your billing currency) for this project"
 gcloud billing budgets create --billing-account="$BILLING_ACCOUNT" \
   --display-name="Spliit alert" --budget-amount=1 \
@@ -113,12 +84,6 @@ gcloud billing budgets create --billing-account="$BILLING_ACCOUNT" \
 
 echo
 echo "Done. Project: $PROJECT_ID, region: $REGION"
-echo
-echo "For GitHub Actions (repo $GH_REPO > Settings > Secrets and variables > Actions > Variables):"
-echo "  GCP_PROJECT_ID=$PROJECT_ID"
-echo "  GCP_REGION=$REGION"
-echo "  GCP_WIF_PROVIDER=$WIF_PROVIDER"
-echo "  GCP_DEPLOYER_SA=$DEPLOYER"
 echo "Next: verify helm2yaml.com with Google (needed for the custom domain):"
 echo "  gcloud domains verify helm2yaml.com"
 echo "It opens Search Console, which gives you a TXT record to add in Cloudflare DNS."

@@ -1,13 +1,19 @@
 'use client'
 
+import { AuditChanges } from '@/app/groups/[groupId]/activity/audit-changes'
 import { Button } from '@/components/ui/button'
-import { ActivityType, Participant } from '@/generated/prisma/browser'
+import { useToast } from '@/components/ui/use-toast'
+import { ActivityType } from '@/generated/prisma/browser'
+import { Currency } from '@/lib/currency'
+import { useActiveUser } from '@/lib/hooks'
 import { cn, DateTimeStyle, formatDate } from '@/lib/utils'
+import { trpc } from '@/trpc/client'
 import { AppRouterOutput } from '@/trpc/routers/_app'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Loader2, Undo2 } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 
 export type Activity =
   AppRouterOutput['groups']['activities']['list']['activities'][number]
@@ -15,8 +21,11 @@ export type Activity =
 type Props = {
   groupId: string
   activity: Activity
-  participant?: Participant
+  participant?: { name: string }
   dateStyle: DateTimeStyle
+  currency: Currency
+  participantName: (id: string) => string
+  categoryName: (id: number) => string
 }
 
 function useSummary(activity: Activity, participantName?: string) {
@@ -44,7 +53,58 @@ function useSummary(activity: Activity, participantName?: string) {
     return <>{tr('groupDeletionScheduled')}</>
   } else if (activity.activityType == ActivityType.RESTORE_GROUP) {
     return <>{tr('groupRestored')}</>
+  } else if (activity.activityType == ActivityType.RESTORE_EXPENSE) {
+    return <>{tr('expenseRestored')}</>
+  } else if (activity.activityType == ActivityType.CREATE_GROUP) {
+    return <>{tr('groupCreated')}</>
   }
+}
+
+function RestoreExpenseButton({
+  groupId,
+  expenseId,
+}: {
+  groupId: string
+  expenseId: string
+}) {
+  const t = useTranslations('Activity')
+  const { toast } = useToast()
+  const activeUserId = useActiveUser(groupId)
+  const utils = trpc.useUtils()
+  const { mutateAsync, isPending } = trpc.groups.expenses.restore.useMutation()
+
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="mt-1 h-7"
+      disabled={isPending}
+      onClick={async (event) => {
+        event.stopPropagation()
+        try {
+          await mutateAsync({
+            groupId,
+            expenseId,
+            participantId: activeUserId ?? undefined,
+          })
+          await utils.groups.invalidate()
+        } catch {
+          toast({
+            title: t('restoreError'),
+            description: t('restoreErrorDescription'),
+            variant: 'destructive',
+          })
+        }
+      }}
+    >
+      {isPending ? (
+        <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+      ) : (
+        <Undo2 className="w-3 h-3 mr-1" />
+      )}
+      {t('restoreExpense')}
+    </Button>
+  )
 }
 
 export function ActivityItem({
@@ -52,11 +112,22 @@ export function ActivityItem({
   activity,
   participant,
   dateStyle,
+  currency,
+  participantName,
+  categoryName,
 }: Props) {
   const router = useRouter()
   const locale = useLocale()
+  const t = useTranslations('Activity')
+  const [showChanges, setShowChanges] = useState(false)
 
-  const expenseExists = activity.expense !== undefined
+  // A deleted expense has no page to open; it can be restored from here.
+  const expenseExists =
+    activity.expense !== undefined && activity.expense.deletedAt === null
+  const isDeletedExpense =
+    activity.activityType === ActivityType.DELETE_EXPENSE &&
+    !!activity.expense?.deletedAt
+  const hasChanges = activity.before !== null || activity.after !== null
   const summary = useSummary(activity, participant?.name)
 
   return (
@@ -83,6 +154,37 @@ export function ActivityItem({
       </div>
       <div className="flex-1">
         <div className="m-1">{summary}</div>
+        {hasChanges && (
+          <div className="mx-1">
+            <button
+              type="button"
+              className="text-xs underline text-muted-foreground"
+              onClick={(event) => {
+                event.stopPropagation()
+                setShowChanges((shown) => !shown)
+              }}
+            >
+              {showChanges ? t('hideChanges') : t('showChanges')}
+            </button>
+            {showChanges && (
+              <AuditChanges
+                before={activity.before}
+                after={activity.after}
+                currency={currency}
+                participantName={participantName}
+                categoryName={categoryName}
+              />
+            )}
+          </div>
+        )}
+        {isDeletedExpense && activity.expenseId && (
+          <div className="mx-1">
+            <RestoreExpenseButton
+              groupId={groupId}
+              expenseId={activity.expenseId}
+            />
+          </div>
+        )}
       </div>
       {expenseExists && (
         <Button

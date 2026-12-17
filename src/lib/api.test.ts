@@ -6,8 +6,13 @@ jest.mock('./prisma', () => ({
   prisma: {
     $transaction: jest.fn(),
     activity: { create: jest.fn() },
-    expense: { findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
-    group: { findUnique: jest.fn() },
+    expense: {
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
+    group: { findFirst: jest.fn(), findUnique: jest.fn() },
     recurringExpenseLink: { findMany: jest.fn() },
   },
 }))
@@ -34,6 +39,7 @@ describe('getGroupExpenses', () => {
       categoryId: 0,
       paidById: 'participant-1',
       recurrenceRule: 'DAILY',
+      expenseDate: new Date(Date.UTC(2025, 0, 15)),
       createdAt: new Date(),
       category: null,
       paidBy: { id: 'participant-1' },
@@ -48,9 +54,11 @@ describe('getGroupExpenses', () => {
       id: data.id,
       createdAt: new Date(),
     }))
+    const createActivity = jest.fn()
     const transaction = {
       expense: { create: createExpense },
       recurringExpenseLink: { update: jest.fn() },
+      activity: { create: createActivity },
     }
 
     jest.mocked(prisma.recurringExpenseLink.findMany).mockResolvedValue([
@@ -89,6 +97,67 @@ describe('getGroupExpenses', () => {
     // Reusing the id would point the existing document at the new expense
     // and take it away from the expense it was uploaded for.
     expect(documents.createMany.data[0].id).not.toBe(document.id)
+  })
+
+  it('logs the new occurrence, with its full snapshot, in the same transaction', async () => {
+    const createExpense = jest.fn(async ({ data }) => ({
+      id: data.id,
+      groupId: 'group-1',
+      title: 'Rent',
+      amount: 1000,
+      categoryId: 0,
+      paidById: 'participant-1',
+      recurrenceRule: 'DAILY',
+      expenseDate: data.expenseDate,
+      createdAt: new Date(),
+      splitMode: 'EVENLY',
+      isReimbursement: false,
+      paidFor: [{ participantId: 'participant-1', shares: 1 }],
+      documents: [],
+      deletedAt: null,
+    }))
+    const createActivity = jest.fn()
+    jest.mocked(prisma.recurringExpenseLink.findMany).mockResolvedValue([
+      {
+        id: 'link-1',
+        groupId: 'group-1',
+        currentFrameExpenseId: 'expense-1',
+        nextExpenseDate: new Date(Date.now() - 60 * 60 * 1000),
+        nextExpenseCreatedAt: null,
+        currentFrameExpense: {
+          id: 'expense-1',
+          groupId: 'group-1',
+          title: 'Rent',
+          recurrenceRule: 'DAILY',
+          expenseDate: new Date(Date.UTC(2025, 0, 15)),
+          paidFor: [{ participantId: 'participant-1', shares: 1 }],
+          documents: [],
+        },
+      },
+    ] as never)
+    jest.mocked(prisma.$transaction).mockImplementation((async (
+      callback: (tx: unknown) => unknown,
+    ) =>
+      callback({
+        expense: { create: createExpense },
+        recurringExpenseLink: { update: jest.fn() },
+        activity: { create: createActivity },
+      })) as never)
+    jest.mocked(prisma.expense.findMany).mockResolvedValue([])
+
+    await getGroupExpenses('group-1')
+
+    expect(createActivity).toHaveBeenCalledTimes(1)
+    const { data } = createActivity.mock.calls[0][0]
+    expect(data.activityType).toBe('CREATE_EXPENSE')
+    expect(data.before).toBeUndefined()
+    expect(data.after).toMatchObject({
+      kind: 'expense',
+      title: 'Rent',
+      amount: 1000,
+      paidFor: [{ participantId: 'participant-1', shares: 1 }],
+      deletedAt: null,
+    })
   })
 })
 
@@ -131,6 +200,7 @@ describe('createRecurringExpenses', () => {
     const transaction = {
       expense: { create: createExpense },
       recurringExpenseLink: { update: updateLink },
+      activity: { create: jest.fn() },
     }
     jest.mocked(prisma.recurringExpenseLink.findMany).mockResolvedValue([
       {
@@ -252,17 +322,42 @@ describe('updateExpense', () => {
       ...overrides,
     }) as ExpenseFormValues
 
-  async function linkUpdate(values: ExpenseFormValues) {
-    jest.mocked(prisma.group.findUnique).mockResolvedValue({
+  const snapshotRecord = {
+    ...existingExpense,
+    amount: 1000,
+    categoryId: 0,
+    paidById: 'participant-1',
+    splitMode: 'EVENLY',
+    isReimbursement: false,
+    deletedAt: null,
+  }
+
+  async function update(values: ExpenseFormValues) {
+    jest.mocked(prisma.group.findFirst).mockResolvedValue({
       id: 'group-1',
       participants: [{ id: 'participant-1' }],
     } as never)
     jest
-      .mocked(prisma.expense.findUnique)
+      .mocked(prisma.expense.findFirst)
       .mockResolvedValue(existingExpense as never)
+    const tx = {
+      expense: {
+        findUnique: jest.fn().mockResolvedValue(snapshotRecord),
+        update: jest.fn(),
+      },
+      activity: { create: jest.fn() },
+    }
+    jest
+      .mocked(prisma.$transaction)
+      .mockImplementation((async (callback: (tx: unknown) => unknown) =>
+        callback(tx)) as never)
     await updateExpense('group-1', 'expense-1', values)
-    return jest.mocked(prisma.expense.update).mock.calls[0][0].data
-      .recurringExpenseLink
+    return tx
+  }
+
+  async function linkUpdate(values: ExpenseFormValues) {
+    const tx = await update(values)
+    return tx.expense.update.mock.calls[0][0].data.recurringExpenseLink
   }
 
   beforeEach(() => jest.clearAllMocks())
@@ -276,18 +371,18 @@ describe('updateExpense', () => {
       update: {
         nextExpenseDate: new Date(Date.UTC(2025, 1, 28)),
         anchorDay: 31,
+        cancelledAt: null,
       },
-      delete: false,
     })
   })
 
   it('leaves the link alone when neither the date nor the rule changes', async () => {
     const link = await linkUpdate(formValues({ title: 'New rent' }))
 
-    expect(link).toEqual({ delete: false })
+    expect(link).toEqual({})
   })
 
-  it('only deletes the link when the rule is switched to NONE', async () => {
+  it('only cancels the link, without deleting it, when the rule is switched to NONE', async () => {
     const link = await linkUpdate(
       formValues({
         recurrenceRule: 'NONE',
@@ -295,7 +390,67 @@ describe('updateExpense', () => {
       }),
     )
 
-    expect(link).toEqual({ delete: true })
+    expect(link).toEqual({ update: { cancelledAt: expect.any(Date) } })
+  })
+
+  it('marks split rows and documents as removed instead of deleting them', async () => {
+    const tx = await update(
+      formValues({
+        paidFor: [{ participant: 'participant-1', shares: 2 }],
+      }),
+    )
+    const data = tx.expense.update.mock.calls[0][0].data
+
+    expect(JSON.stringify(data)).not.toMatch(/"delete/)
+    expect(data.paidFor.updateMany).toEqual({
+      where: { participantId: { notIn: ['participant-1'] }, removedAt: null },
+      data: { removedAt: expect.any(Date) },
+    })
+    expect(data.paidFor.upsert[0].update).toEqual({
+      shares: 2,
+      removedAt: null,
+    })
+    expect(data.documents.updateMany[0]).toEqual({
+      where: { id: { notIn: [] }, removedAt: null },
+      data: { removedAt: expect.any(Date) },
+    })
+  })
+
+  it('logs the expense before and after the change', async () => {
+    const tx = await update(formValues({ title: 'New rent' }))
+
+    const { data } = tx.activity.create.mock.calls[0][0]
+    expect(data.activityType).toBe('UPDATE_EXPENSE')
+    expect(data.before).toMatchObject({ kind: 'expense', title: 'Rent' })
+    expect(data.after).toMatchObject({ kind: 'expense' })
+  })
+
+  it('refuses to update an expense deleted in the meantime', async () => {
+    jest.mocked(prisma.group.findFirst).mockResolvedValue({
+      id: 'group-1',
+      participants: [{ id: 'participant-1' }],
+    } as never)
+    jest
+      .mocked(prisma.expense.findFirst)
+      .mockResolvedValue(existingExpense as never)
+    const tx = {
+      expense: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ ...snapshotRecord, deletedAt: new Date() }),
+        update: jest.fn(),
+      },
+      activity: { create: jest.fn() },
+    }
+    jest
+      .mocked(prisma.$transaction)
+      .mockImplementation((async (callback: (tx: unknown) => unknown) =>
+        callback(tx)) as never)
+
+    await expect(
+      updateExpense('group-1', 'expense-1', formValues({})),
+    ).rejects.toThrow(/Invalid expense ID/)
+    expect(tx.expense.update).not.toHaveBeenCalled()
   })
 
   it('schedules the next occurrence a year later when switching to yearly', async () => {
@@ -304,6 +459,7 @@ describe('updateExpense', () => {
     expect(link?.update).toEqual({
       nextExpenseDate: new Date(Date.UTC(2026, 0, 15)),
       anchorDay: 15,
+      cancelledAt: null,
     })
   })
 
@@ -313,6 +469,7 @@ describe('updateExpense', () => {
     expect(link?.update).toEqual({
       nextExpenseDate: new Date(Date.UTC(2025, 0, 22)),
       anchorDay: null,
+      cancelledAt: null,
     })
   })
 })

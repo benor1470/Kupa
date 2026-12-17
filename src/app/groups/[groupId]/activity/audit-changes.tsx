@@ -1,0 +1,106 @@
+'use client'
+
+import {
+  AuditChange,
+  AuditSnapshot,
+  diffSnapshots,
+  isExpenseSnapshot,
+} from '@/lib/audit'
+import { Currency, getCurrency } from '@/lib/currency'
+import { formatCurrency } from '@/lib/utils'
+import { useLocale, useTranslations } from 'next-intl'
+import { ReactNode } from 'react'
+
+type Props = {
+  before: AuditSnapshot | null
+  after: AuditSnapshot | null
+  currency: Currency
+  participantName: (id: string) => string
+  categoryName: (id: number) => string
+}
+
+/**
+ * The fields an activity changed, each with its value before and after. For a
+ * creation, the values it was created with.
+ */
+export function AuditChanges({
+  before,
+  after,
+  currency,
+  participantName,
+  categoryName,
+}: Props) {
+  const t = useTranslations('Activity.Fields')
+  const locale = useLocale()
+  const changes = diffSnapshots(before, after)
+  if (changes.length === 0) return null
+
+  const originalCurrency = (snapshot: AuditSnapshot | null) =>
+    isExpenseSnapshot(snapshot) ? snapshot.originalCurrency : null
+
+  const format = (change: AuditChange, side: 'before' | 'after'): ReactNode => {
+    const value = change[side]
+    if (
+      value === null ||
+      value === '' ||
+      (Array.isArray(value) && !value.length)
+    )
+      return <span className="text-muted-foreground">—</span>
+    switch (change.field) {
+      case 'amount':
+        return formatCurrency(currency, value as number, locale)
+      case 'originalAmount': {
+        const code = originalCurrency(side === 'before' ? before : after)
+        return code
+          ? formatCurrency(getCurrency(code), value as number, locale)
+          : String(value)
+      }
+      case 'paidById':
+        return participantName(value as string)
+      case 'categoryId':
+        return categoryName(value as number)
+      case 'paidFor':
+        return (value as { participantId: string; shares: number }[])
+          .map(
+            ({ participantId, shares }) =>
+              `${participantName(participantId)} (${shares})`,
+          )
+          .join(', ')
+      case 'participants':
+        return (value as { name: string }[]).map((p) => p.name).join(', ')
+      case 'documents':
+        return String((value as unknown[]).length)
+      case 'isReimbursement':
+        return value ? t('yes') : t('no')
+      case 'deletedAt':
+      case 'deleteAt':
+        return new Date(value as string).toLocaleString(locale, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        })
+      default:
+        return String(value)
+    }
+  }
+
+  const label = (field: string) => (t.has(field) ? t(field) : field)
+
+  return (
+    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+      {changes.map((change) => (
+        <li key={change.field}>
+          <span className="font-medium text-foreground">
+            {label(change.field)}:
+          </span>{' '}
+          {before !== null && (
+            <>
+              <span className="line-through">{format(change, 'before')}</span>
+              {' → '}
+            </>
+          )}
+          <span>{format(change, 'after')}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}

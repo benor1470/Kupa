@@ -46,14 +46,19 @@ export async function GET(
   { params }: { params: Promise<{ groupId: string }> },
 ) {
   const { groupId } = await params
-  const group = await prisma.group.findUnique({
-    where: { id: groupId },
+  const group = await prisma.group.findFirst({
+    where: {
+      id: groupId,
+      OR: [{ deleteAt: null }, { deleteAt: { gt: new Date() } }],
+    },
     select: {
       id: true,
       name: true,
       currency: true,
       currencyCode: true,
       expenses: {
+        // Deleted expenses are not part of the group's spending.
+        where: { deletedAt: null },
         select: {
           // Seeds which participant is offered the leftover minor unit of an
           // uneven split, so the export agrees with the balances tab.
@@ -66,12 +71,18 @@ export async function GET(
           originalCurrency: true,
           conversionRate: true,
           paidById: true,
-          paidFor: { select: { participantId: true, shares: true } },
+          paidFor: {
+            where: { removedAt: null },
+            select: { participantId: true, shares: true },
+          },
           isReimbursement: true,
           splitMode: true,
         },
       },
-      participants: { select: { id: true, name: true } },
+      participants: {
+        where: { deletedAt: null },
+        select: { id: true, name: true },
+      },
     },
   })
 

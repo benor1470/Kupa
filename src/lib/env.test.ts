@@ -66,19 +66,14 @@ describe('ANALYTICS_PROVIDER', () => {
 
 describe('ENABLE_GROUP_DELETION', () => {
   it('is disabled by default', () => {
-    expect(
-      loadEnv({ ENABLE_GROUP_DELETION: '', CRON_SECRET: '' })
-        .ENABLE_GROUP_DELETION,
-    ).toBe(false)
+    expect(loadEnv({ ENABLE_GROUP_DELETION: '' }).ENABLE_GROUP_DELETION).toBe(
+      false,
+    )
   })
 
-  it('requires CRON_SECRET, as groups are only purged by the cron job', () => {
-    expect(() =>
-      loadEnv({ ENABLE_GROUP_DELETION: 'true', CRON_SECRET: '' }),
-    ).toThrow(/CRON_SECRET/)
+  it('needs nothing else, as groups are never purged', () => {
     expect(
-      loadEnv({ ENABLE_GROUP_DELETION: 'true', CRON_SECRET: 's3cret' })
-        .ENABLE_GROUP_DELETION,
+      loadEnv({ ENABLE_GROUP_DELETION: 'true' }).ENABLE_GROUP_DELETION,
     ).toBe(true)
   })
 })

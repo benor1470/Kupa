@@ -495,7 +495,9 @@
       "deleteAt": "Scheduled for deletion on",
       "yes": "Yes",
       "no": "No"
-    }
+    },
+    "accessChanged": "Access settings changed by <strong>{participant}</strong>.",
+    "accessCodeRotated": "A new access code was made by <strong>{participant}</strong>."
   },
   "Information": {
     "title": "Information",
@@ -625,5 +627,65 @@
     "updateTitle": "Update available",
     "updateDescription": "A new version of Kupa is available.",
     "reload": "Reload"
+  },
+  "Auth": {
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "signInFailed": "Sign-in failed. Please try again.",
+    "signInWithGoogle": "Sign in with Google",
+    "signInToCreate": "Sign in with Google to create a group."
+  },
+  "Access": {
+    "title": "Access",
+    "description": "Choose how people get into this group. Only admins can change this.",
+    "signInOff": "Sign-in isn't set up on this site yet, so anyone with the link can open the group.",
+    "signInToManage": "Sign in with Google to manage who can open this group.",
+    "notAdmin": "Only the group's admins can change who can open it.",
+    "noAdminYet": "This group has no admin yet. You can become its admin as {email}.",
+    "becomeAdmin": "Become admin",
+    "Modes": {
+      "LINK": {
+        "title": "Anyone with the link",
+        "description": "Like before: the link is enough."
+      },
+      "GROUP_CODE": {
+        "title": "One code for the group",
+        "description": "Everyone types the same code once on each device."
+      },
+      "PARTICIPANT_CODE": {
+        "title": "A personal code for each participant",
+        "description": "Each person types their own code, and their actions are recorded under their name."
+      },
+      "SIGN_IN": {
+        "title": "Everyone signs in with Google",
+        "description": "Only the Google accounts you list below can open the group."
+      }
+    },
+    "participantAccounts": "Google account of each participant",
+    "admins": "Admins (Google emails)",
+    "adminsHint": "One per line. You always stay an admin.",
+    "save": "Save",
+    "saved": "Access settings saved.",
+    "saveFailed": "The settings could not be saved.",
+    "groupCode": "Group code",
+    "groupCodeHint": "Share this code with the group.",
+    "participantCodes": "Personal codes",
+    "participantCodesHint": "Send each person only their own code.",
+    "copy": "Copy",
+    "copied": "Copied.",
+    "newCode": "New code",
+    "newCodeConfirm": "Make a new code? Devices that used the old one will have to type the new one.",
+    "Gate": {
+      "title": "This group is protected",
+      "groupCode": "Type the group code to open it.",
+      "participantCode": "Type your personal code to open it.",
+      "notListed": "{email} isn't one of this group's accounts.",
+      "signIn": "Sign in with the Google account the admin added to open it.",
+      "codeLabel": "Code",
+      "open": "Open",
+      "wrongCode": "That code didn't work.",
+      "adminHint": "Admins can always sign in with Google.",
+      "otherAccount": "Use another account"
+    }
   }
 }

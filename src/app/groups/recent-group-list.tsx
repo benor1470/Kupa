@@ -125,7 +125,11 @@ function RecentGroupList_({
   // them. Only the requested ones can be judged, as the query is capped.
   useEffect(() => {
     if (!data) return
-    const foundGroupIds = new Set(data.groups.map((group) => group.id))
+    // A locked group still exists: this device just needs its code.
+    const foundGroupIds = new Set([
+      ...data.groups.map((group) => group.id),
+      ...data.lockedGroupIds,
+    ])
     const deletedGroupIds = groupIds.filter((id) => !foundGroupIds.has(id))
     if (deletedGroupIds.length === 0) return
     forgetGroups(deletedGroupIds)
@@ -156,7 +160,7 @@ function RecentGroupList_({
     )
   }
 
-  if (data.groups.length === 0) {
+  if (data.groups.length === 0 && data.lockedGroupIds.length === 0) {
     return (
       <GroupsPage reload={refreshGroupsFromStorage}>
         <div className="text-sm space-y-2">

@@ -22,6 +22,7 @@ export const ActivityType = {
   RESTORE_GROUP: 'RESTORE_GROUP',
   RESTORE_EXPENSE: 'RESTORE_EXPENSE',
   CREATE_GROUP: 'CREATE_GROUP',
+  UPDATE_ACCESS: 'UPDATE_ACCESS',
 } as const
 export type ActivityType = (typeof ActivityType)[keyof typeof ActivityType]
 
@@ -97,4 +98,6 @@ export type Activity = {
   participantId: string | null
   expenseId: string | null
   data: string | null
+  /** The Google account that acted, when someone was signed in. */
+  actorEmail?: string | null
 }

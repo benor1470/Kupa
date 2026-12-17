@@ -30,8 +30,11 @@ type Props = {
 
 function useSummary(activity: Activity, participantName?: string) {
   const t = useTranslations('Activity')
-  const participant = participantName ?? t('someone')
-  const expense = activity.data ?? ''
+  const participant = participantName ?? activity.actorEmail ?? t('someone')
+  const expense =
+    activity.activityType === ActivityType.UPDATE_ACCESS
+      ? ''
+      : (activity.data ?? '')
 
   const tr = (key: string) =>
     t.rich(key, {
@@ -57,6 +60,16 @@ function useSummary(activity: Activity, participantName?: string) {
     return <>{tr('expenseRestored')}</>
   } else if (activity.activityType == ActivityType.CREATE_GROUP) {
     return <>{tr('groupCreated')}</>
+  } else if (activity.activityType == ActivityType.UPDATE_ACCESS) {
+    return (
+      <>
+        {tr(
+          activity.data?.includes('rotatedCodeFor')
+            ? 'accessCodeRotated'
+            : 'accessChanged',
+        )}
+      </>
+    )
   }
 }
 

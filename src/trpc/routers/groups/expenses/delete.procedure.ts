@@ -1,8 +1,8 @@
 import { deleteExpense } from '@/lib/api'
-import { baseProcedure } from '@/trpc/init'
+import { groupProcedure } from '@/trpc/init'
 import { z } from 'zod'
 
-export const deleteGroupExpenseProcedure = baseProcedure
+export const deleteGroupExpenseProcedure = groupProcedure
   .input(
     z.object({
       expenseId: z.string().min(1),

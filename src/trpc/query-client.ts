@@ -6,6 +6,11 @@ export function makeQueryClient() {
     defaultOptions: {
       queries: {
         staleTime: 30 * 1000,
+        // A group that needs a code or a sign-in won't open by asking again.
+        retry: (failureCount, error: any) =>
+          !['FORBIDDEN', 'UNAUTHORIZED', 'NOT_FOUND'].includes(
+            error?.data?.code,
+          ) && failureCount < 3,
       },
       dehydrate: {
         serializeData: superjson.serialize,

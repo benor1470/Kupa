@@ -367,7 +367,9 @@
       "deleteAt": "מתוזמנת למחיקה ב",
       "yes": "כן",
       "no": "לא"
-    }
+    },
+    "accessChanged": "הגדרות הגישה שונו על ידי <strong>{participant}</strong>.",
+    "accessCodeRotated": "קוד גישה חדש נוצר על ידי <strong>{participant}</strong>."
   },
   "Information": {
     "title": "מידע",
@@ -489,5 +491,65 @@
     "updateTitle": "עדכון זמין",
     "updateDescription": "גרסה חדשה של קופה זמינה.",
     "reload": "טען מחדש"
+  },
+  "Auth": {
+    "signIn": "התחברות",
+    "signOut": "התנתקות",
+    "signInFailed": "ההתחברות נכשלה. אפשר לנסות שוב.",
+    "signInWithGoogle": "התחברות עם Google",
+    "signInToCreate": "כדי ליצור קבוצה צריך להתחבר עם Google."
+  },
+  "Access": {
+    "title": "גישה",
+    "description": "כאן בוחרים איך נכנסים לקבוצה. רק מנהלים יכולים לשנות את זה.",
+    "signInOff": "התחברות עוד לא הוגדרה באתר, ולכן כל מי שיש לו קישור יכול לפתוח את הקבוצה.",
+    "signInToManage": "כדי לקבוע מי יכול לפתוח את הקבוצה צריך להתחבר עם Google.",
+    "notAdmin": "רק המנהלים של הקבוצה יכולים לשנות מי פותח אותה.",
+    "noAdminYet": "לקבוצה הזאת עוד אין מנהל. אפשר להיות המנהל שלה בתור {email}.",
+    "becomeAdmin": "להיות מנהל",
+    "Modes": {
+      "LINK": {
+        "title": "כל מי שיש לו קישור",
+        "description": "כמו עד עכשיו: הקישור מספיק."
+      },
+      "GROUP_CODE": {
+        "title": "קוד אחד לקבוצה",
+        "description": "כולם מקלידים את אותו קוד פעם אחת בכל מכשיר."
+      },
+      "PARTICIPANT_CODE": {
+        "title": "קוד אישי לכל משתתף",
+        "description": "כל אחד מקליד קוד משלו, והפעולות שלו נרשמות על שמו."
+      },
+      "SIGN_IN": {
+        "title": "כולם מתחברים עם Google",
+        "description": "רק חשבונות Google שרשומים למטה יכולים לפתוח את הקבוצה."
+      }
+    },
+    "participantAccounts": "חשבון Google של כל משתתף",
+    "admins": "מנהלים (כתובות Google)",
+    "adminsHint": "כתובת אחת בכל שורה. אתה תמיד נשאר מנהל.",
+    "save": "שמירה",
+    "saved": "הגדרות הגישה נשמרו.",
+    "saveFailed": "לא הצלחתי לשמור את ההגדרות.",
+    "groupCode": "קוד הקבוצה",
+    "groupCodeHint": "את הקוד הזה שולחים לכל הקבוצה.",
+    "participantCodes": "קודים אישיים",
+    "participantCodesHint": "לכל אחד שולחים רק את הקוד שלו.",
+    "copy": "העתקה",
+    "copied": "הועתק.",
+    "newCode": "קוד חדש",
+    "newCodeConfirm": "ליצור קוד חדש? מכשירים שהשתמשו בקוד הישן יצטרכו להקליד את החדש.",
+    "Gate": {
+      "title": "הקבוצה הזאת מוגנת",
+      "groupCode": "כדי לפתוח אותה מקלידים את קוד הקבוצה.",
+      "participantCode": "כדי לפתוח אותה מקלידים את הקוד האישי שלך.",
+      "notListed": "{email} לא נמצא ברשימת החשבונות של הקבוצה.",
+      "signIn": "כדי לפתוח אותה מתחברים עם חשבון Google שהמנהל הוסיף.",
+      "codeLabel": "קוד",
+      "open": "פתיחה",
+      "wrongCode": "הקוד לא נכון.",
+      "adminHint": "מנהלים תמיד יכולים להתחבר עם Google.",
+      "otherAccount": "חשבון אחר"
+    }
   }
 }

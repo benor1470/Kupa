@@ -10,7 +10,7 @@ import {
   getTotalActiveUserShare,
   getTotalGroupSpending,
 } from '@/lib/totals'
-import { baseProcedure } from '@/trpc/init'
+import { groupProcedure } from '@/trpc/init'
 import { z } from 'zod'
 
 /**
@@ -18,7 +18,7 @@ import { z } from 'zod'
  * once and derives every stats section from them, so loading the page (and
  * changing the date range) costs one request instead of one per card.
  */
-export const getStatsOverviewProcedure = baseProcedure
+export const getStatsOverviewProcedure = groupProcedure
   .input(
     z.object({
       groupId: z.string().min(1),

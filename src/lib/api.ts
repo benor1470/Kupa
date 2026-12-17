@@ -1,3 +1,4 @@
+import { DEFAULT_ACCESS, normalizeEmail } from '@/lib/access'
 import {
   AuditSnapshot,
   ExpenseSnapshot,
@@ -5,6 +6,7 @@ import {
   toExpenseSnapshot,
   toGroupSnapshot,
 } from '@/lib/audit'
+import { currentActor } from '@/lib/auth/actor'
 import { CATEGORIES, getCategoryById } from '@/lib/categories'
 import {
   activitiesCollection,
@@ -253,8 +255,20 @@ export async function createGroup(groupFormValues: GroupFormValues) {
     ({ name }) => ({ id: randomId(), groupId, name, deletedAt: null }),
   )
 
+  // Whoever creates a group while signed in becomes its admin.
+  const creatorEmail = currentActor()?.email ?? null
   await getDb().runTransaction(async (tx) => {
-    tx.create(groupDoc(groupId), { ...group })
+    tx.create(groupDoc(groupId), {
+      ...group,
+      ...(creatorEmail
+        ? {
+            access: {
+              ...DEFAULT_ACCESS,
+              admins: [normalizeEmail(creatorEmail)],
+            },
+          }
+        : {}),
+    })
     participants.forEach((participant, position) => {
       tx.create(participantsCollection(groupId).doc(participant.id), {
         ...participant,
@@ -866,6 +880,7 @@ function readActivity(snapshot: DocumentSnapshot): ActivityWithSnapshots {
     participantId: data.participantId ?? null,
     expenseId: data.expenseId ?? null,
     data: data.data ?? null,
+    actorEmail: data.actorEmail ?? null,
     before: (data.before as AuditSnapshot | undefined) ?? null,
     after: (data.after as AuditSnapshot | undefined) ?? null,
   }
@@ -927,12 +942,17 @@ export function logActivity(
   },
   tx: Transaction,
 ): ActivityWithSnapshots {
+  // When access ties the request to a participant (their own code, or their
+  // own Google account), the log names that participant, whatever the
+  // browser said.
+  const actor = currentActor()
   const activity: ActivityWithSnapshots = {
     id: randomId(),
     groupId,
     time: new Date(),
     activityType,
-    participantId: extra.participantId ?? null,
+    participantId: actor?.participantId ?? extra.participantId ?? null,
+    actorEmail: actor?.email ?? null,
     expenseId: extra.expenseId ?? null,
     data: extra.data ?? null,
     before: extra.before ?? null,

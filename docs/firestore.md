@@ -106,3 +106,27 @@ in `src/lib/categories.ts`.
 
 A group's expenses are read whole and sorted, searched and paged on the server,
 which suits groups of the size Spliit is used for and needs no composite index.
+
+## Deploying from GitHub
+
+`.github/workflows/deploy.yml` builds the image and deploys it to Cloud Run
+whenever the `deploy` branch is pushed. It signs in to Google Cloud without a
+stored key: Google trusts GitHub's word on which repository and branch the run
+comes from (Workload Identity Federation), and only this fork's `deploy`
+branch is let in.
+
+Once, in Cloud Shell, as the project owner:
+
+1. `bash scripts/gcp/setup-gcp.sh` with `BILLING_ACCOUNT` set: the project,
+   Firestore, the app's append-only account.
+2. `bash scripts/gcp/setup-github-deploy.sh`: the deployer account and the
+   trust in GitHub. It prints the project number.
+3. In GitHub, add the repository variable `GCP_PROJECT_NUMBER` with that
+   number, and enable Actions on the fork if GitHub asks.
+4. Map the domain, which needs your own Google account because only a verified
+   owner of the domain can: `gcloud domains verify helm2yaml.com`, then
+   `gcloud beta run domain-mappings create --service spliit --domain split.helm2yaml.com --region europe-west1`,
+   and the DNS record it lists, in Cloudflare as DNS only.
+
+The deployer account can build images, deploy the service and publish the
+Firestore rules. It cannot read or change the data.

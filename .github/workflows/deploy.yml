@@ -1,0 +1,88 @@
+name: Deploy to Cloud Run
+
+# Whatever is pushed to the deploy branch goes live at split.helm2yaml.com.
+# Google lets this workflow in without a stored key (Workload Identity
+# Federation), and only from this repository's deploy branch: see
+# scripts/gcp/setup-github-deploy.sh.
+on:
+  push:
+    branches: ['deploy']
+
+permissions:
+  contents: read
+  id-token: write # to prove to Google which repository and branch this is
+
+# One deploy at a time; a newer push waits for the one running.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: split-helm2yaml
+  REGION: europe-west1
+  SERVICE: spliit
+  BASE_URL: https://split.helm2yaml.com
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check configuration
+        env:
+          PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
+        run: |
+          if [ -z "$PROJECT_NUMBER" ]; then
+            echo "::error::Set the repository variable GCP_PROJECT_NUMBER (printed by scripts/gcp/setup-github-deploy.sh)."
+            exit 1
+          fi
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Sign in to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/spliit
+          service_account: github-deployer@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
+          token_format: access_token
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push the image
+        id: image
+        run: |
+          IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/spliit/app:${GITHUB_SHA::7}"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the Firestore rules (no browser or mobile client gets in)
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          api="https://firebaserules.googleapis.com/v1/projects/$PROJECT_ID"
+          headers=(-H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: $PROJECT_ID" -H 'Content-Type: application/json')
+          body="$(jq -n --rawfile rules firestore.rules '{source: {files: [{name: "firestore.rules", content: $rules}]}}')"
+          ruleset="$(curl -sSf -X POST "$api/rulesets" "${headers[@]}" -d "$body" | jq -r .name)"
+          release="projects/$PROJECT_ID/releases/cloud.firestore"
+          curl -sSf -X PATCH "$api/releases/cloud.firestore" "${headers[@]}" \
+            -d "$(jq -n --arg n "$release" --arg r "$ruleset" '{release: {name: $n, rulesetName: $r}}')" >/dev/null \
+          || curl -sSf -X POST "$api/releases" "${headers[@]}" \
+            -d "$(jq -n --arg n "$release" --arg r "$ruleset" '{name: $n, rulesetName: $r}')" >/dev/null
+          echo "Rules published: $ruleset"
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy "$SERVICE" --image "${{ steps.image.outputs.image }}" \
+            --project "$PROJECT_ID" --region "$REGION" \
+            --service-account "spliit-run@$PROJECT_ID.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --port 3000 --memory 512Mi --cpu 1 \
+            --min-instances 0 --max-instances 2 \
+            --set-env-vars "BASE_URL=$BASE_URL"
+          url="$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')"
+          echo "Deployed: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          curl -sSf --retry 5 --retry-delay 5 --retry-all-errors "$url/api/health/readiness" | tee -a "$GITHUB_STEP_SUMMARY"

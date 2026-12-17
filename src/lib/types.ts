@@ -84,6 +84,8 @@ export type Expense = {
   isReimbursement: boolean
   splitMode: SplitMode
   createdAt: Date
+  /** Marked for someone to check, e.g. when it was imported. Shown as a star. */
+  needsReview: boolean
   notes: string | null
   /** Set when the expense is deleted. It is kept, and can be restored. */
   deletedAt: Date | null

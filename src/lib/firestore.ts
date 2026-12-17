@@ -126,6 +126,9 @@ export const expensesCollection = (groupId: string) =>
   groupDoc(groupId).collection('expenses')
 export const activitiesCollection = (groupId: string) =>
   groupDoc(groupId).collection('activities')
+/** One document per bulk import of expenses, so an import never runs twice. */
+export const importsCollection = (groupId: string) =>
+  groupDoc(groupId).collection('imports')
 /** The group's access codes. Only its admins are ever shown them. */
 export const accessSecretsDoc = (groupId: string) =>
   groupDoc(groupId).collection('private').doc('access')

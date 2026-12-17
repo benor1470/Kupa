@@ -39,14 +39,16 @@
       "earlierThisYear": "מוקדם יותר השנה",
       "lastYear": "שנה שעברה",
       "older": "ישנות יותר"
-    }
+    },
+    "import": "ייבוא הוצאות"
   },
   "ExpenseCard": {
     "paidBy": "שולם על ידי <strong>{paidBy}</strong> עבור <paidFor></paidFor>",
     "everyone": "כולם",
     "receivedBy": "התקבל על ידי <strong>{paidBy}</strong> עבור <paidFor></paidFor>",
     "yourBalance": "היתרה שלך:",
-    "notInvolved": "אתה לא מעורב"
+    "notInvolved": "אתה לא מעורב",
+    "needsReview": "דרוש בדיקה"
   },
   "Groups": {
     "myGroups": "הקבוצות שלי",
@@ -253,7 +255,12 @@
     "save": "שמור",
     "saving": "שומר…",
     "cancel": "ביטול",
-    "reimbursement": "החזר"
+    "reimbursement": "החזר",
+    "NeedsReview": {
+      "description": "ההוצאה הזאת מחכה שמישהו יבדוק אותה. אפשר לתקן ולשמור, או לסמן שנבדקה.",
+      "markReviewed": "סמן כנבדק",
+      "error": "לא הצלחתי לסמן את ההוצאה כנבדקה."
+    }
   },
   "ExpenseDocumentsInput": {
     "TooBigToast": {
@@ -366,7 +373,8 @@
       "participants": "משתתפים",
       "deleteAt": "מתוזמנת למחיקה ב",
       "yes": "כן",
-      "no": "לא"
+      "no": "לא",
+      "needsReview": "דרוש בדיקה"
     },
     "accessChanged": "הגדרות הגישה שונו על ידי <strong>{participant}</strong>.",
     "accessCodeRotated": "קוד גישה חדש נוצר על ידי <strong>{participant}</strong>."
@@ -551,5 +559,33 @@
       "adminHint": "מנהלים תמיד יכולים להתחבר עם Google.",
       "otherAccount": "חשבון אחר"
     }
+  },
+  "Import": {
+    "title": "ייבוא הוצאות",
+    "description": "הדביקו רשימה, הוצאה אחת בכל שורה: שם; סכום; מי שילם. כל הוצאה מתחלקת שווה בין כולם.",
+    "adminOnly": "רק מנהל הקבוצה יכול לייבא הוצאות.",
+    "listLabel": "הוצאות",
+    "placeholder": "פיצה; 23.00; דנה\nדירה; 1,008.27; יוסי",
+    "date": "תאריך לכולן",
+    "notes": "הערה לכל הוצאה",
+    "defaultNotes": "יובא מ-Splid",
+    "markForReview": "לסמן כל הוצאה בכוכבית \"דרוש בדיקה\"",
+    "lineError": "שורה {line}: {reason}",
+    "Errors": {
+      "columns": "צריך שלושה חלקים: שם; סכום; מי שילם",
+      "title": "השם צריך 2 עד 200 תווים",
+      "amount": "הסכום הוא לא מספר",
+      "payer": "חסר מי שילם",
+      "tooMany": "עד 200 הוצאות בכל פעם."
+    },
+    "summary": "{count, plural, one {הוצאה אחת} other {# הוצאות}}, סך הכל {total}",
+    "splitAmong": "מתחלק שווה בין: {names}",
+    "newParticipants": "עוד לא בקבוצה, ויתווספו: {names}",
+    "duplicates": "{count, plural, one {שורה אחת נראית} other {# שורות נראות}} כמו הוצאה שכבר בקבוצה. הן יתווספו בכל זאת.",
+    "maybeDuplicate": "כבר בקבוצה?",
+    "import": "{count, plural, =0 {ייבוא} one {ייבוא הוצאה אחת} other {ייבוא # הוצאות}}",
+    "done": "{count, plural, one {נוספה הוצאה אחת.} other {נוספו # הוצאות.}}",
+    "alreadyImported": "הרשימה הזאת כבר יובאה, ולא נוסף שום דבר שוב.",
+    "error": "הייבוא נכשל, ולא נוסף שום דבר."
   }
 }

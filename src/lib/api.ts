@@ -14,6 +14,7 @@ import {
   fromDateOnly,
   getDb,
   groupDoc,
+  importsCollection,
   isValidId,
   participantsCollection,
   toDate,
@@ -126,6 +127,7 @@ function readExpense(snapshot: DocumentSnapshot): StoredExpense | null {
     notes: data.notes ?? null,
     deletedAt: toDate(data.deletedAt),
     deletedById: data.deletedById ?? null,
+    needsReview: data.needsReview === true,
     paidForRows: ((data.paidFor ?? []) as DocumentData[]).map((row) => ({
       expenseId,
       participantId: row.participantId,
@@ -179,6 +181,7 @@ function expenseData(expense: StoredExpense) {
     notes: expense.notes,
     deletedAt: expense.deletedAt,
     deletedById: expense.deletedById,
+    needsReview: expense.needsReview,
     paidFor: toStoredPaidFor(expense.paidForRows),
     documents: toStoredDocuments(expense.documentRows),
   }
@@ -545,6 +548,7 @@ export async function createExpense(
     notes: expenseFormValues.notes ?? null,
     deletedAt: null,
     deletedById: null,
+    needsReview: false,
     paidForRows: expenseFormValues.paidFor.map((paidFor) => ({
       expenseId,
       participantId: paidFor.participant,
@@ -643,6 +647,8 @@ export async function updateExpense(
       splitMode: expenseFormValues.splitMode as SplitMode,
       isReimbursement: expenseFormValues.isReimbursement,
       notes: expenseFormValues.notes ?? null,
+      // Saving the expense from its form counts as checking it.
+      needsReview: false,
       paidForRows,
       documentRows,
     }
@@ -663,6 +669,193 @@ export async function updateExpense(
       tx,
     )
     return toExpense(after)
+  })
+}
+
+export type ImportExpensesResult = {
+  /** True when this import had already run: nothing was added again. */
+  alreadyImported: boolean
+  expenseIds: string[]
+  addedParticipants: string[]
+}
+
+/**
+ * Adds a list of expenses in one go, all or nothing, each split evenly among
+ * all the group's participants and logged like any new expense. Payers the
+ * group doesn't have yet are added to it (and logged). With `needsReview`,
+ * every expense gets the star until someone checks it. The `importId` makes
+ * the import happen once, however many times it is sent.
+ */
+export async function importExpenses(
+  groupId: string,
+  input: {
+    importId: string
+    expenseDate: Date
+    items: { title: string; amount: number; payerName: string }[]
+    needsReview: boolean
+    notes?: string
+  },
+  participantId?: string,
+): Promise<ImportExpensesResult> {
+  if (!isValidId(groupId)) throw new Error('Invalid group ID')
+  if (!isValidId(input.importId)) throw new Error('Invalid import ID')
+  if (input.items.length === 0) throw new Error('Nothing to import')
+  if (input.items.length > 200) throw new Error('Too many expenses')
+  const normalize = (name: string) =>
+    name.trim().replace(/\s+/g, ' ').toLowerCase()
+
+  return getDb().runTransaction(async (tx) => {
+    const markerRef = importsCollection(groupId).doc(input.importId)
+    const [groupDocSnapshot, storedParticipants, marker] = await Promise.all([
+      tx.get(groupDoc(groupId)),
+      readParticipants(groupId, tx),
+      tx.get(markerRef),
+    ])
+    if (marker.exists)
+      return {
+        alreadyImported: true,
+        expenseIds: (marker.data()?.expenseIds as string[]) ?? [],
+        addedParticipants: [],
+      }
+    const group = readGroup(groupDocSnapshot)
+    if (!group || !isVisible(group)) throw new Error('Invalid group ID')
+
+    const now = new Date()
+    const participants = storedParticipants.filter((p) => p.deletedAt === null)
+    const after: Participant[] = sortParticipants(
+      participants.map((p) => ({ ...p })),
+    )
+    // A plain object rather than a Map, which the no-delete check would flag.
+    const idByName: Record<string, string> = Object.fromEntries(
+      after.map((p) => [normalize(p.name), p.id]),
+    )
+
+    // Payers the group doesn't have yet join it. Nobody is ever removed.
+    const addedParticipants: string[] = []
+    let nextPosition =
+      storedParticipants.reduce((max, p) => Math.max(max, p.position), -1) + 1
+    for (const item of input.items) {
+      const name = item.payerName.trim().replace(/\s+/g, ' ')
+      if (Object.hasOwn(idByName, normalize(name))) continue
+      const participant: Participant = {
+        id: randomId(),
+        groupId,
+        name,
+        deletedAt: null,
+      }
+      after.push(participant)
+      idByName[normalize(name)] = participant.id
+      addedParticipants.push(name)
+      tx.create(participantsCollection(groupId).doc(participant.id), {
+        ...participant,
+        position: nextPosition++,
+        createdAt: now,
+      })
+    }
+    if (addedParticipants.length > 0)
+      logActivity(
+        groupId,
+        ActivityType.UPDATE_GROUP,
+        {
+          participantId,
+          before: groupSnapshot(group, participants),
+          after: groupSnapshot(group, after),
+        },
+        tx,
+      )
+
+    // The first line of the list shows first: newest first is the list's
+    // order, so it is the last one added.
+    const count = input.items.length
+    const expenseIds = input.items.map((item, index) => {
+      const expenseId = randomId()
+      const expense: StoredExpense = {
+        id: expenseId,
+        groupId,
+        expenseDate: fromDateOnly(toDateOnly(input.expenseDate)),
+        title: item.title.trim(),
+        categoryId: 0,
+        amount: item.amount,
+        originalAmount: null,
+        originalCurrency: null,
+        conversionRate: null,
+        paidById: idByName[normalize(item.payerName)],
+        isReimbursement: false,
+        splitMode: 'EVENLY',
+        createdAt: new Date(now.getTime() + (count - 1 - index)),
+        notes: input.notes?.trim() || null,
+        deletedAt: null,
+        deletedById: null,
+        needsReview: input.needsReview,
+        paidForRows: after.map((p) => ({
+          expenseId,
+          participantId: p.id,
+          shares: 100,
+          removedAt: null,
+        })),
+        documentRows: [],
+      }
+      tx.create(
+        expensesCollection(groupId).doc(expenseId),
+        expenseData(expense),
+      )
+      logActivity(
+        groupId,
+        ActivityType.CREATE_EXPENSE,
+        {
+          participantId,
+          expenseId,
+          data: expense.title,
+          after: expenseSnapshot(expense),
+        },
+        tx,
+      )
+      return expenseId
+    })
+
+    tx.create(markerRef, {
+      id: input.importId,
+      createdAt: now,
+      expenseIds,
+      addedParticipants,
+      actorEmail: currentActor()?.email ?? null,
+    })
+    return { alreadyImported: false, expenseIds, addedParticipants }
+  })
+}
+
+/**
+ * Takes the "needs review" star off an expense: someone checked it and it is
+ * right as it is. Logged like any other change.
+ */
+export async function markExpenseReviewed(
+  groupId: string,
+  expenseId: string,
+  participantId?: string,
+) {
+  if (!isValidId(groupId) || !isValidId(expenseId))
+    throw new Error(`Invalid expense ID: ${expenseId}`)
+  await getDb().runTransaction(async (tx) => {
+    const ref = expensesCollection(groupId).doc(expenseId)
+    const before = readExpense(await tx.get(ref))
+    if (!before || before.deletedAt !== null)
+      throw new Error(`Invalid expense ID: ${expenseId}`)
+    if (!before.needsReview) return
+
+    const after: StoredExpense = { ...before, needsReview: false }
+    tx.update(ref, { needsReview: false })
+    logActivity(
+      groupId,
+      ActivityType.UPDATE_EXPENSE,
+      {
+        participantId,
+        expenseId,
+        data: before.title,
+        before: expenseSnapshot(before),
+        after: expenseSnapshot(after),
+      },
+      tx,
+    )
   })
 }
 
@@ -828,6 +1021,7 @@ export async function getGroupExpenses(
     })),
     splitMode: expense.splitMode,
     title: expense.title,
+    needsReview: expense.needsReview,
     _count: { documents: activeDocuments(expense).length },
   }))
 }

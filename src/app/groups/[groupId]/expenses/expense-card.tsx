@@ -8,7 +8,7 @@ import { Locale } from '@/i18n/request'
 import { getGroupExpenses } from '@/lib/api'
 import { Currency, getCurrency } from '@/lib/currency'
 import { cn, formatCurrency, formatDateOnly } from '@/lib/utils'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Star } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -61,6 +61,7 @@ export function ExpenseCard({
 }: Props) {
   const router = useRouter()
   const locale = useLocale() as Locale
+  const t = useTranslations('ExpenseCard')
 
   const originalAmount =
     expense.originalAmount != null &&
@@ -92,6 +93,15 @@ export function ExpenseCard({
       />
       <div className="flex-1">
         <div className={cn('mb-1', expense.isReimbursement && 'italic')}>
+          {expense.needsReview && (
+            <Star
+              className="inline-block w-3.5 h-3.5 me-1 -mt-0.5 fill-amber-400 text-amber-500"
+              aria-label={t('needsReview')}
+              data-testid="needs-review-star"
+            >
+              <title>{t('needsReview')}</title>
+            </Star>
+          )}
           {expense.title}
         </div>
         <div className="text-xs text-muted-foreground">

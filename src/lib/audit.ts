@@ -20,6 +20,8 @@ export type ExpenseSnapshot = {
   notes: string | null
   documents: { id: string; url: string }[]
   deletedAt: string | null
+  /** Present only while the expense waits for someone to check it. */
+  needsReview?: true
 }
 
 export type GroupSnapshot = {
@@ -50,6 +52,7 @@ type ExpenseRecord = {
   notes: string | null
   documents: { id: string; url: string }[]
   deletedAt: Date | null
+  needsReview?: boolean
 }
 
 type GroupRecord = {
@@ -83,6 +86,9 @@ export function toExpenseSnapshot(expense: ExpenseRecord): ExpenseSnapshot {
       .map(({ id, url }) => ({ id, url }))
       .sort((a, b) => a.id.localeCompare(b.id)),
     deletedAt: expense.deletedAt?.toISOString() ?? null,
+    // Left out when false, so snapshots from before the flag existed compare
+    // equal to new ones.
+    ...(expense.needsReview ? { needsReview: true as const } : {}),
   }
 }
 

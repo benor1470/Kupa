@@ -47,14 +47,16 @@
       "earlierThisYear": "Earlier this year",
       "lastYear": "Last year",
       "older": "Older"
-    }
+    },
+    "import": "Import expenses"
   },
   "ExpenseCard": {
     "paidBy": "Paid by <strong>{paidBy}</strong> for <paidFor></paidFor>",
     "everyone": "everyone",
     "receivedBy": "Received by <strong>{paidBy}</strong> for <paidFor></paidFor>",
     "yourBalance": "Your balance:",
-    "notInvolved": "You are not involved"
+    "notInvolved": "You are not involved",
+    "needsReview": "Needs review"
   },
   "Groups": {
     "myGroups": "My groups",
@@ -308,7 +310,12 @@
     "save": "Save",
     "saving": "Saving…",
     "cancel": "Cancel",
-    "reimbursement": "Reimbursement"
+    "reimbursement": "Reimbursement",
+    "NeedsReview": {
+      "description": "This expense waits for someone to check it. Fix it and save, or mark it as checked.",
+      "markReviewed": "Mark as checked",
+      "error": "Could not mark the expense as checked."
+    }
   },
   "ExpenseDocumentsInput": {
     "TooBigToast": {
@@ -494,7 +501,8 @@
       "participants": "Participants",
       "deleteAt": "Scheduled for deletion on",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "needsReview": "Needs review"
     },
     "accessChanged": "Access settings changed by <strong>{participant}</strong>.",
     "accessCodeRotated": "A new access code was made by <strong>{participant}</strong>."
@@ -687,5 +695,33 @@
       "adminHint": "Admins can always sign in with Google.",
       "otherAccount": "Use another account"
     }
+  },
+  "Import": {
+    "title": "Import expenses",
+    "description": "Paste a list, one expense per line: title; amount; who paid. Each one is split evenly among everyone.",
+    "adminOnly": "Only the group admin can import expenses.",
+    "listLabel": "Expenses",
+    "placeholder": "Pizza; 23.00; Dana\nHotel; 1,008.27; Sam",
+    "date": "Date for all",
+    "notes": "Note on each expense",
+    "defaultNotes": "Imported",
+    "markForReview": "Mark each one as needing review (star)",
+    "lineError": "Line {line}: {reason}",
+    "Errors": {
+      "columns": "needs three parts: title; amount; who paid",
+      "title": "the title needs 2 to 200 characters",
+      "amount": "the amount is not a number",
+      "payer": "who paid is missing",
+      "tooMany": "Up to 200 expenses at a time."
+    },
+    "summary": "{count, plural, one {# expense} other {# expenses}}, {total} in all",
+    "splitAmong": "Split evenly among: {names}",
+    "newParticipants": "Not in the group yet, will be added: {names}",
+    "duplicates": "{count, plural, one {# line looks} other {# lines look}} like an expense already in the group. They will still be added.",
+    "maybeDuplicate": "already in the group?",
+    "import": "{count, plural, =0 {Import} one {Import # expense} other {Import # expenses}}",
+    "done": "{count, plural, one {# expense added.} other {# expenses added.}}",
+    "alreadyImported": "This list was already imported. Nothing was added again.",
+    "error": "The import failed. Nothing was added."
   }
 }

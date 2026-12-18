@@ -162,7 +162,9 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      dir={['ar', 'he'].includes(locale) ? 'rtl' : 'ltr'}
+      // Always left to right, also in Hebrew and Arabic: the layout and the
+      // bars read the same for everyone, and Hebrew words keep their own order.
+      dir="ltr"
       suppressHydrationWarning
     >
       <ApplePwaSplash icon="/logo/512x512.png" color="#047857" />

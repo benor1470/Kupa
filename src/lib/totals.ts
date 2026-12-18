@@ -322,7 +322,13 @@ export function getSpendingSummary(
   }
 }
 
-export type PaidForCell = { payerId: string; forId: string; amount: number }
+export type PaidForCell = {
+  payerId: string
+  forId: string
+  amount: number
+  /** The expenses behind the cell, each with the second person's share. */
+  expenses: { id: string; title: string; amount: number; expenseDate: Date }[]
+}
 
 /**
  * Who paid for whom: for every pair, how much of what the first paid was the
@@ -342,11 +348,22 @@ export function getWhoPaidForWhom(
         payerId: expense.paidBy.id,
         forId,
         amount: 0,
+        expenses: [],
       }
       cell.amount += share
+      cell.expenses.push({
+        id: expense.id,
+        title: expense.title,
+        amount: share,
+        expenseDate: expense.expenseDate,
+      })
       cells.set(key, cell)
     }
   }
+  for (const cell of cells.values())
+    cell.expenses.sort(
+      (a, b) => b.expenseDate.getTime() - a.expenseDate.getTime(),
+    )
   return [...cells.values()]
 }
 

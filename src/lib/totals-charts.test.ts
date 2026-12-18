@@ -55,6 +55,14 @@ describe('charts data', () => {
     expect(amount('ben', 'ben')).toBe(1000 + 10000)
     expect(amount('ben', 'dekel')).toBe(1000)
     expect(amount('yuval', 'ben')).toBe(500)
+    // Each cell lists its expenses, newest first, with that person's share.
+    const benForYuval = cells.find(
+      (c) => c.payerId === 'ben' && c.forId === 'yuval',
+    )!
+    expect(benForYuval.expenses.map((e) => [e.id, e.amount])).toEqual([
+      ['pizza', 1000],
+      ['flight', 10000],
+    ])
     // The settling-up payment is not spending.
     expect(cells.reduce((sum, c) => sum + c.amount, 0)).toBe(24000)
   })

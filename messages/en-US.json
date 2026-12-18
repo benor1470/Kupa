@@ -372,8 +372,14 @@
       "description": "Here are suggestions for optimized reimbursements between participants.",
       "noImbursements": "It looks like your group doesn’t need any reimbursement 😁",
       "owes": "<strong>{from}</strong> owes <strong>{to}</strong>",
-      "markAsPaid": "Mark as paid"
-    }
+      "markAsPaid": "Mark as paid",
+      "payer": "Pays",
+      "payee": "Gets paid",
+      "button": "{count, plural, =0 {No transfers} one {1 transfer} other {# transfers}}"
+    },
+    "getsBack": "gets back",
+    "owes": "owes",
+    "even": "settled"
   },
   "Stats": {
     "title": "Charts",
@@ -467,8 +473,11 @@
       },
       "PaidForWhom": {
         "title": "Who paid for whom",
-        "description": "Each row is who paid, each column who it was for. The darker the cell, the bigger the amount.",
-        "corner": "Paid ↓ for →"
+        "description": "Each row is who paid, each column who it was for. Tap a cell to see its transactions.",
+        "corner": "Paid ↓ for →",
+        "cellTitle": "{payer} paid for {for}",
+        "cellDescription": "Amounts are {for}’s share of each expense, {total} in all.",
+        "cellEmpty": "No transactions."
       },
       "Categories": {
         "title": "Where the money went",

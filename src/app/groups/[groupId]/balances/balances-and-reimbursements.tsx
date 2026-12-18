@@ -2,6 +2,7 @@
 
 import { BalancesList } from '@/app/groups/[groupId]/balances-list'
 import { ReimbursementList } from '@/app/groups/[groupId]/reimbursement-list'
+import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -9,12 +10,19 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getCurrencyFromGroup } from '@/lib/utils'
 import { trpc } from '@/trpc/client'
+import { ArrowLeftRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { Fragment, useEffect } from 'react'
-import { match } from 'ts-pattern'
+import { useEffect, useState } from 'react'
 import { useCurrentGroup } from '../current-group-context'
 
 export default function BalancesAndReimbursements() {
@@ -25,6 +33,7 @@ export default function BalancesAndReimbursements() {
       groupId,
     })
   const t = useTranslations('Balances')
+  const [showTransfers, setShowTransfers] = useState(false)
 
   useEffect(() => {
     // Until we use tRPC more widely and can invalidate the cache on expense
@@ -34,31 +43,45 @@ export default function BalancesAndReimbursements() {
 
   const isLoading = balancesAreLoading || !balancesData || !group
 
+  const transfers = balancesData?.reimbursements ?? []
+
   return (
-    <>
-      <Card className="mb-4">
-        <CardHeader>
+    <Card className="mb-4">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+        <div className="space-y-1.5">
           <CardTitle>{t('title')}</CardTitle>
           <CardDescription>{t('description')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <BalancesLoading participantCount={group?.participants.length} />
-          ) : (
-            <BalancesList
-              balances={balancesData.balances}
-              participants={group?.participants}
-              currency={getCurrencyFromGroup(group)}
-            />
-          )}
-        </CardContent>
-      </Card>
-      <Card className="mb-4">
-        <CardHeader>
-          <CardTitle>{t('Reimbursements.title')}</CardTitle>
-          <CardDescription>{t('Reimbursements.description')}</CardDescription>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <Button
+          variant={transfers.length ? 'default' : 'secondary'}
+          size="sm"
+          className="shrink-0 gap-1.5"
+          disabled={isLoading}
+          onClick={() => setShowTransfers(true)}
+        >
+          <ArrowLeftRight className="w-4 h-4" />
+          {t('Reimbursements.button', { count: transfers.length })}
+        </Button>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <BalancesLoading participantCount={group?.participants.length} />
+        ) : (
+          <BalancesList
+            balances={balancesData.balances}
+            participants={group?.participants}
+            currency={getCurrencyFromGroup(group)}
+          />
+        )}
+      </CardContent>
+      <Dialog open={showTransfers} onOpenChange={setShowTransfers}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t('Reimbursements.title')}</DialogTitle>
+            <DialogDescription>
+              {t('Reimbursements.description')}
+            </DialogDescription>
+          </DialogHeader>
           {isLoading ? (
             <ReimbursementsLoading
               participantCount={group?.participants.length}
@@ -71,9 +94,9 @@ export default function BalancesAndReimbursements() {
               groupId={groupId}
             />
           )}
-        </CardContent>
-      </Card>
-    </>
+        </DialogContent>
+      </Dialog>
+    </Card>
   )
 }
 
@@ -103,38 +126,10 @@ const BalancesLoading = ({
   participantCount = 3,
 }: {
   participantCount?: number
-}) => {
-  const barWidth = (index: number) =>
-    match(index % 3)
-      .with(0, () => 'w-1/3')
-      .with(1, () => 'w-2/3')
-      .otherwise(() => 'w-full')
-
-  return (
-    <div className="grid grid-cols-2 py-1 gap-y-2">
-      {Array(participantCount)
-        .fill(undefined)
-        .map((_, index) =>
-          index % 2 === 0 ? (
-            <Fragment key={index}>
-              <div className="flex items-center justify-end pr-2">
-                <Skeleton className="h-3 w-16" />
-              </div>
-              <div className="self-start">
-                <Skeleton className={`h-7 ${barWidth(index)} rounded-l-none`} />
-              </div>
-            </Fragment>
-          ) : (
-            <Fragment key={index}>
-              <div className="flex items-center justify-end">
-                <Skeleton className={`h-7 ${barWidth(index)} rounded-r-none`} />
-              </div>
-              <div className="flex items-center pl-2">
-                <Skeleton className="h-3 w-16" />
-              </div>
-            </Fragment>
-          ),
-        )}
-    </div>
-  )
-}
+}) => (
+  <div className="flex flex-col gap-2">
+    {Array.from({ length: participantCount }, (_, index) => (
+      <Skeleton key={index} className="h-14 w-full rounded-lg" />
+    ))}
+  </div>
+)

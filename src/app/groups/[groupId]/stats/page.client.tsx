@@ -62,13 +62,14 @@ export function TotalsPageClient() {
         onCustomRangeChange={setCustomRange}
       />
       <SummaryStats summary={data?.summary} currency={currency} />
-      <CumulativePaidChart
-        points={data?.cumulativePaid}
+      <WhoPaidForWhomChart
+        groupId={groupId}
+        cells={data?.whoPaidForWhom}
         participants={participantList}
         currency={currency}
       />
-      <WhoPaidForWhomChart
-        cells={data?.whoPaidForWhom}
+      <CumulativePaidChart
+        points={data?.cumulativePaid}
         participants={participantList}
         currency={currency}
       />

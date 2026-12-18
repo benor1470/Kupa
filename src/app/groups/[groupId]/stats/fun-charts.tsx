@@ -1,5 +1,6 @@
 'use client'
 
+import { ExpensesDialog } from '@/app/groups/[groupId]/stats/expenses-dialog'
 import { StatBar } from '@/app/groups/[groupId]/stats/stat-bar'
 import {
   Card,
@@ -18,7 +19,7 @@ import {
 import { formatCurrency } from '@/lib/utils'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
-import { ReactNode } from 'react'
+import { ReactNode, useState } from 'react'
 
 /** Colors that read on both light and dark backgrounds. */
 const PALETTE = [
@@ -208,10 +209,12 @@ export function CumulativePaidChart({
 
 /** A grid of who paid (rows) for whom (columns), shaded by amount. */
 export function WhoPaidForWhomChart({
+  groupId,
   cells,
   participants,
   currency,
 }: {
+  groupId: string
   cells?: PaidForCell[]
   participants: Participant[]
   currency?: Currency
@@ -219,8 +222,10 @@ export function WhoPaidForWhomChart({
   const t = useTranslations('Stats.Fun.PaidForWhom')
   const locale = useLocale()
   const data = cells ?? []
-  const amount = (payerId: string, forId: string) =>
-    data.find((c) => c.payerId === payerId && c.forId === forId)?.amount ?? 0
+  const [open, setOpen] = useState<PaidForCell | null>(null)
+  const cellOf = (payerId: string, forId: string) =>
+    data.find((c) => c.payerId === payerId && c.forId === forId)
+  const name = (id: string) => participants.find((p) => p.id === id)?.name ?? ''
   const payers = participants.filter((p) =>
     data.some((c) => c.payerId === p.id),
   )
@@ -257,21 +262,26 @@ export function WhoPaidForWhomChart({
                   {payer.name}
                 </th>
                 {participants.map((p) => {
-                  const value = amount(payer.id, p.id)
+                  const cell = cellOf(payer.id, p.id)
+                  const value = cell?.amount ?? 0
                   const strength = value / max
                   return (
-                    <td
-                      key={p.id}
-                      className="rounded-md px-2 py-2 text-center whitespace-nowrap tabular-nums"
-                      style={{
-                        backgroundColor: value
-                          ? `rgba(99, 102, 241, ${0.12 + strength * 0.75})`
-                          : 'transparent',
-                        color: strength > 0.55 ? 'white' : undefined,
-                      }}
-                      title={`${payer.name} → ${p.name}`}
-                    >
-                      {value ? short(value) : '·'}
+                    <td key={p.id} className="p-0">
+                      <button
+                        type="button"
+                        disabled={!cell}
+                        onClick={() => cell && setOpen(cell)}
+                        className="w-full rounded-md px-2 py-2 text-center whitespace-nowrap tabular-nums enabled:hover:ring-2 enabled:hover:ring-primary"
+                        style={{
+                          backgroundColor: value
+                            ? `rgba(99, 102, 241, ${0.12 + strength * 0.75})`
+                            : 'transparent',
+                          color: strength > 0.55 ? 'white' : undefined,
+                        }}
+                        title={`${payer.name} → ${p.name}`}
+                      >
+                        {value ? short(value) : '·'}
+                      </button>
                     </td>
                   )
                 })}
@@ -280,6 +290,33 @@ export function WhoPaidForWhomChart({
           </tbody>
         </table>
       </div>
+      {currency && (
+        <ExpensesDialog
+          open={open !== null}
+          onClose={() => setOpen(null)}
+          groupId={groupId}
+          currency={currency}
+          title={
+            open
+              ? t('cellTitle', {
+                  payer: name(open.payerId),
+                  for: name(open.forId),
+                })
+              : ''
+          }
+          description={
+            open
+              ? t('cellDescription', {
+                  for: name(open.forId),
+                  total: formatCurrency(currency, open.amount, locale),
+                })
+              : ''
+          }
+          emptyText={t('cellEmpty')}
+          expenses={open?.expenses}
+          isLoading={false}
+        />
+      )}
     </ChartCard>
   )
 }

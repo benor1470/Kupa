@@ -812,7 +812,24 @@
       "edit": "Group details",
       "access": "Access",
       "information": "Information",
-      "import": "Import"
+      "import": "Import",
+      "notifications": "Notifications"
     }
+  },
+  "Notifications": {
+    "title": "Notifications",
+    "description": "Notifications on this phone when an expense is added, for {name}.",
+    "modes": {
+      "mine": "Only when it involves me (I paid or share in it)",
+      "all": "Every expense in the group",
+      "off": "Off"
+    },
+    "turnOn": "Turn on notifications on this device",
+    "turnOff": "Turn off notifications on this device",
+    "isOn": "Notifications are on for this device.",
+    "unsupported": "This browser does not support notifications. On Android, open the site in Chrome. On iPhone, first add the site to the Home Screen (Share, then \"Add to Home Screen\") and open it from there.",
+    "denied": "Notifications are blocked for this site in the browser. Allow them in the browser's site settings and come back here.",
+    "error": "Could not turn on notifications. Please try again.",
+    "perDevice": "This is saved per phone and per group. Expenses you add yourself do not notify you."
   }
 }

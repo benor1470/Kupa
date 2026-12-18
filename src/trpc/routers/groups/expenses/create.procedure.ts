@@ -1,4 +1,5 @@
 import { createExpense } from '@/lib/api'
+import { notifyNewExpense } from '@/lib/push'
 import { expenseFormSchema } from '@/lib/schemas'
 import { groupProcedure } from '@/trpc/init'
 import { z } from 'zod'
@@ -20,6 +21,7 @@ export const createGroupExpenseProcedure = groupProcedure
   )
   .mutation(
     async ({
+      ctx,
       input: { groupId, expenseFormValues, participantId, expenseId },
     }) => {
       const expense = await createExpense(
@@ -28,6 +30,15 @@ export const createGroupExpenseProcedure = groupProcedure
         participantId,
         expenseId,
       )
+      await notifyNewExpense(groupId, {
+        id: expense.id,
+        title: expenseFormValues.title,
+        amount: expenseFormValues.amount,
+        isReimbursement: expenseFormValues.isReimbursement,
+        paidById: expenseFormValues.paidBy,
+        paidForIds: expenseFormValues.paidFor.map((p) => p.participant),
+        actorId: ctx.access.participantId ?? participantId ?? null,
+      })
       return { expenseId: expense.id }
     },
   )

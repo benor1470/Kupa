@@ -39,7 +39,9 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(PRECACHE)
       // Use `addAll` per-URL so a single missing asset does not abort install.
       await Promise.allSettled(
-        PRECACHE_URLS.map((url) => cache.add(new Request(url, { cache: 'reload' }))),
+        PRECACHE_URLS.map((url) =>
+          cache.add(new Request(url, { cache: 'reload' })),
+        ),
       )
       // Note: we intentionally do NOT call skipWaiting() here. A new worker
       // stays in the "waiting" state until the page explicitly tells it to
@@ -145,4 +147,51 @@ self.addEventListener('fetch', (event) => {
 // Allow the page to trigger an immediate activation of a waiting worker.
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting()
+})
+
+// Web Push: a new expense in a group this device asked to hear about.
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { body: event.data ? event.data.text() : '' }
+  }
+  const title = data.title || 'Kupa'
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || '',
+      icon: '/logo/192x192.png',
+      badge: '/logo/192x192.png',
+      tag: data.tag,
+      data: { url: data.url || '/' },
+    }),
+  )
+})
+
+// Tapping a notification opens the group, reusing an open window if any.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL(
+    (event.notification.data && event.notification.data.url) || '/',
+    self.location.origin,
+  )
+  // Only ever open pages of this site.
+  if (url.origin !== self.location.origin) return
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      })
+      for (const client of windows) {
+        if ('focus' in client) {
+          await client.focus()
+          if ('navigate' in client) await client.navigate(url.href)
+          return
+        }
+      }
+      await self.clients.openWindow(url.href)
+    })(),
+  )
 })

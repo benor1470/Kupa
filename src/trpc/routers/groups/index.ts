@@ -6,6 +6,7 @@ import { createGroupProcedure } from '@/trpc/routers/groups/create.procedure'
 import { deleteGroupProcedure } from '@/trpc/routers/groups/delete.procedure'
 import { groupExpensesRouter } from '@/trpc/routers/groups/expenses'
 import { getGroupProcedure } from '@/trpc/routers/groups/get.procedure'
+import { groupPushRouter } from '@/trpc/routers/groups/push'
 import { restoreGroupProcedure } from '@/trpc/routers/groups/restore.procedure'
 import { groupStatsRouter } from '@/trpc/routers/groups/stats'
 import { updateGroupProcedure } from '@/trpc/routers/groups/update.procedure'
@@ -18,6 +19,7 @@ export const groupsRouter = createTRPCRouter({
   stats: groupStatsRouter,
   activities: activitiesRouter,
   access: groupAccessRouter,
+  push: groupPushRouter,
 
   get: getGroupProcedure,
   getDetails: getGroupDetailsProcedure,

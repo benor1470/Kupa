@@ -25,6 +25,7 @@ export const SETTINGS_PAGES = [
   'edit',
   'access',
   'information',
+  'notifications',
   'import',
 ] as const
 export type SettingsPage = (typeof SETTINGS_PAGES)[number]
@@ -52,6 +53,7 @@ export function groupTabForPath(pathname: string): GroupTab {
     case 'edit':
     case 'access':
     case 'information':
+    case 'notifications':
       return 'settings'
     default:
       return 'overview'

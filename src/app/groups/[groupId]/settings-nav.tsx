@@ -17,7 +17,7 @@ export function SettingsNav({ current }: { current: SettingsPage }) {
   const { groupId } = useCurrentGroup()
   const { data } = trpc.groups.get.useQuery({ groupId })
   const isAdmin = data?.access?.isAdmin ?? false
-  // Importing is for admins; everyone else sees the other three.
+  // Importing is for admins; everyone else sees the others.
   const pages = SETTINGS_PAGES.filter((page) => page !== 'import' || isAdmin)
 
   return (

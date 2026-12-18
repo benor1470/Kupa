@@ -13,6 +13,7 @@ describe('group tabs', () => {
       ['/groups/g1/edit', 'settings'],
       ['/groups/g1/access', 'settings'],
       ['/groups/g1/information', 'settings'],
+      ['/groups/g1/notifications', 'settings'],
       ['/groups/g1/expenses/import', 'settings'],
     ]
     for (const [path, tab] of cases) expect(groupTabForPath(path)).toBe(tab)

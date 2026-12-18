@@ -321,3 +321,113 @@ export function getSpendingSummary(
     lastDate: dates[dates.length - 1] ?? null,
   }
 }
+
+export type PaidForCell = { payerId: string; forId: string; amount: number }
+
+/**
+ * Who paid for whom: for every pair, how much of what the first paid was the
+ * second's share. Settling-up payments are left out, as in the other stats.
+ * Only pairs with an amount are listed.
+ */
+export function getWhoPaidForWhom(
+  expenses: NonNullable<Awaited<ReturnType<typeof getGroupExpenses>>>,
+): PaidForCell[] {
+  const cells = new Map<string, PaidForCell>()
+  for (const expense of expenses) {
+    if (expense.isReimbursement) continue
+    for (const [forId, share] of getExpenseShares(toShareInput(expense))) {
+      if (!share) continue
+      const key = `${expense.paidBy.id}>${forId}`
+      const cell = cells.get(key) ?? {
+        payerId: expense.paidBy.id,
+        forId,
+        amount: 0,
+      }
+      cell.amount += share
+      cells.set(key, cell)
+    }
+  }
+  return [...cells.values()]
+}
+
+export type CumulativePoint = { date: string; totals: Record<string, number> }
+
+/**
+ * How much each participant had paid so far, day by day: one point for every
+ * day with an expense, each holding everyone's running total.
+ */
+export function getCumulativePaid(
+  participants: { id: string }[],
+  expenses: NonNullable<Awaited<ReturnType<typeof getGroupExpenses>>>,
+): CumulativePoint[] {
+  const byDay = new Map<string, Map<string, number>>()
+  for (const expense of expenses) {
+    if (expense.isReimbursement) continue
+    const day = expense.expenseDate.toISOString().slice(0, 10)
+    const payers = byDay.get(day) ?? new Map<string, number>()
+    payers.set(
+      expense.paidBy.id,
+      (payers.get(expense.paidBy.id) ?? 0) + expense.amount,
+    )
+    byDay.set(day, payers)
+  }
+  const running: Record<string, number> = Object.fromEntries(
+    participants.map((p) => [p.id, 0]),
+  )
+  return [...byDay.keys()].sort().map((date) => {
+    for (const [payerId, amount] of byDay.get(date)!)
+      running[payerId] = (running[payerId] ?? 0) + amount
+    return { date, totals: { ...running } }
+  })
+}
+
+export type NamedCategorySpending = {
+  name: string | null
+  amount: number
+  count: number
+}
+
+/**
+ * Spending by the group's own category names. Expenses with no category are
+ * gathered under null. Sorted by amount, largest first.
+ */
+export function getSpendingByCategoryName(
+  expenses: NonNullable<Awaited<ReturnType<typeof getGroupExpenses>>>,
+): NamedCategorySpending[] {
+  const totals = new Map<string | null, NamedCategorySpending>()
+  for (const expense of expenses) {
+    if (expense.isReimbursement) continue
+    const name = expense.categoryName?.trim() || null
+    const entry = totals.get(name) ?? { name, amount: 0, count: 0 }
+    entry.amount += expense.amount
+    entry.count += 1
+    totals.set(name, entry)
+  }
+  return [...totals.values()].sort((a, b) => b.amount - a.amount)
+}
+
+export type TopExpense = {
+  id: string
+  title: string
+  amount: number
+  paidById: string
+  date: string
+}
+
+/** The largest expenses, biggest first. */
+export function getTopExpenses(
+  expenses: NonNullable<Awaited<ReturnType<typeof getGroupExpenses>>>,
+  count = 5,
+): TopExpense[] {
+  return expenses
+    .filter((expense) => !expense.isReimbursement)
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, count)
+    .map((expense) => ({
+      id: expense.id,
+      title: expense.title,
+      amount: expense.amount,
+      paidById: expense.paidBy.id,
+      date: expense.expenseDate.toISOString().slice(0, 10),
+    }))
+}

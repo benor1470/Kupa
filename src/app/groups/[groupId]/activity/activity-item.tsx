@@ -1,6 +1,9 @@
 'use client'
 
-import { AuditChanges } from '@/app/groups/[groupId]/activity/audit-changes'
+import {
+  AuditChanges,
+  AuditSummaryLine,
+} from '@/app/groups/[groupId]/activity/audit-changes'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { Currency } from '@/lib/currency'
@@ -169,6 +172,13 @@ export function ActivityItem({
         <div className="m-1">{summary}</div>
         {hasChanges && (
           <div className="mx-1">
+            <AuditSummaryLine
+              before={activity.before}
+              after={activity.after}
+              currency={currency}
+              participantName={participantName}
+              categoryName={categoryName}
+            />
             <button
               type="button"
               className="text-xs underline text-muted-foreground"

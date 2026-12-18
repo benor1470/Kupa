@@ -23,7 +23,64 @@ type Props = {
  * The fields an activity changed, each with its value before and after. For a
  * creation, the values it was created with.
  */
-export function AuditChanges({
+const SUMMARY_ORDER = [
+  'title',
+  'amount',
+  'paidById',
+  'paidFor',
+  'expenseDate',
+  'categoryName',
+  'needsReview',
+]
+
+/** One line for the list: the first few fields, with their new value. */
+export function AuditSummaryLine(props: Props) {
+  const t = useTranslations('Activity.Fields')
+  const tSummary = useTranslations('Activity')
+  const { changes, format } = useAuditFormat(props)
+  if (changes.length === 0) return null
+  const shown = changes.filter(
+    (change) =>
+      !['updatedAt', 'documents', 'notes', 'deletedAt', 'deleteAt'].includes(
+        change.field,
+      ) &&
+      // A new expense's title is already in the line above.
+      !(props.before === null && change.field === 'title'),
+  )
+  const rank = (field: string) => {
+    const index = SUMMARY_ORDER.indexOf(field)
+    return index === -1 ? SUMMARY_ORDER.length : index
+  }
+  const first = [...shown]
+    .sort((x, y) => rank(x.field) - rank(y.field))
+    .slice(0, 3)
+  const label = (field: string) => (t.has(field) ? t(field) : field)
+  return (
+    <div className="mt-0.5 text-xs text-muted-foreground">
+      {first.map((change, index) => (
+        <span key={change.field}>
+          {index > 0 && ' · '}
+          <span className="text-foreground">{label(change.field)}</span>{' '}
+          {props.before !== null && props.after !== null && (
+            <>
+              <span className="line-through">{format(change, 'before')}</span>
+              {' → '}
+            </>
+          )}
+          {format(change, props.after === null ? 'before' : 'after')}
+        </span>
+      ))}
+      {shown.length > first.length && (
+        <span>
+          {' '}
+          {tSummary('moreChanges', { count: shown.length - first.length })}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function useAuditFormat({
   before,
   after,
   currency,
@@ -33,7 +90,6 @@ export function AuditChanges({
   const t = useTranslations('Activity.Fields')
   const locale = useLocale()
   const changes = diffSnapshots(before, after)
-  if (changes.length === 0) return null
 
   const originalCurrency = (snapshot: AuditSnapshot | null) =>
     isExpenseSnapshot(snapshot) ? snapshot.originalCurrency : null
@@ -85,6 +141,14 @@ export function AuditChanges({
     }
   }
 
+  return { changes, format }
+}
+
+export function AuditChanges(props: Props) {
+  const { before } = props
+  const t = useTranslations('Activity.Fields')
+  const { changes, format } = useAuditFormat(props)
+  if (changes.length === 0) return null
   const label = (field: string) => (t.has(field) ? t(field) : field)
 
   return (

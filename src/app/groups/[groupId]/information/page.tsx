@@ -1,4 +1,5 @@
 import GroupInformation from '@/app/groups/[groupId]/information/group-information'
+import { SettingsNav } from '@/app/groups/[groupId]/settings-nav'
 import { getTranslations } from 'next-intl/server'
 
 export async function generateMetadata() {
@@ -15,5 +16,10 @@ export default async function InformationPage({
   params: Promise<{ groupId: string }>
 }) {
   const { groupId } = await params
-  return <GroupInformation groupId={groupId} />
+  return (
+    <>
+      <SettingsNav current="information" />
+      <GroupInformation groupId={groupId} />
+    </>
+  )
 }

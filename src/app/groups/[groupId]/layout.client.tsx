@@ -6,6 +6,7 @@ import { trpc } from '@/trpc/client'
 import { useTranslations } from 'next-intl'
 import { PropsWithChildren, useEffect } from 'react'
 import { AccessGate } from './access-gate'
+import { ActiveUserGate } from './active-user-gate'
 import { CurrentGroupProvider } from './current-group-context'
 import { GroupHeader } from './group-header'
 import { SaveGroupLocally } from './save-recent-group'
@@ -60,7 +61,13 @@ export function GroupLayoutClient({
     <CurrentGroupProvider {...props}>
       <GroupHeader />
       <DeleteGroupNotice />
-      {children}
+      <ActiveUserGate
+        groupId={groupId}
+        participants={props.group?.participants ?? []}
+        linkedParticipantId={data?.access?.participantId ?? null}
+      >
+        {children}
+      </ActiveUserGate>
       <SaveGroupLocally />
     </CurrentGroupProvider>
   )

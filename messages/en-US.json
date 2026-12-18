@@ -33,11 +33,10 @@
     "exportCsv": "Export to CSV",
     "searchPlaceholder": "Search for an expense…",
     "ActiveUserModal": {
-      "title": "Who are you?",
-      "description": "Tell us which participant you are to let us customize how the information is displayed.",
-      "nobody": "I don’t want to select anyone",
-      "save": "Save changes",
-      "footer": "This setting can be changed later in the group settings."
+      "title": "Who are you in this group?",
+      "description": "Pick the name you act as. Every expense and change is recorded in that name, so you can’t work without picking one.",
+      "save": "That’s me",
+      "footer": "Your name isn’t listed? The group admin can add it in the settings. You can change your choice in the group settings."
     },
     "Groups": {
       "upcoming": "Upcoming",
@@ -377,7 +376,7 @@
     }
   },
   "Stats": {
-    "title": "Stats",
+    "title": "Charts",
     "range": {
       "label": "Period",
       "all": "All time",
@@ -459,6 +458,27 @@
         "categoryGroup": "Categories",
         "category": "Detailed"
       }
+    },
+    "Fun": {
+      "empty": "There are no expenses yet.",
+      "Cumulative": {
+        "title": "Who paid the most, over time",
+        "description": "How much each person had paid by each day."
+      },
+      "PaidForWhom": {
+        "title": "Who paid for whom",
+        "description": "Each row is who paid, each column who it was for. The darker the cell, the bigger the amount.",
+        "corner": "Paid ↓ for →"
+      },
+      "Categories": {
+        "title": "Where the money went",
+        "description": "By the categories the group wrote.",
+        "none": "No category"
+      },
+      "Top": {
+        "title": "Biggest expenses",
+        "description": "The five largest expenses in the selected period."
+      }
     }
   },
   "Activity": {
@@ -519,7 +539,8 @@
       "categoryName": "Category"
     },
     "accessChanged": "Access settings changed by <strong>{participant}</strong>.",
-    "accessCodeRotated": "A new access code was made by <strong>{participant}</strong>."
+    "accessCodeRotated": "A new access code was made by <strong>{participant}</strong>.",
+    "moreChanges": "and {count} more"
   },
   "Information": {
     "title": "Information",
@@ -770,6 +791,19 @@
       "old": "The short format works too: title; amount; who paid.",
       "export": "You can download all of the group's expenses in the same format, and import them again:",
       "exportLink": "Export as text"
+    }
+  },
+  "GroupTabs": {
+    "overview": "Overview",
+    "add": "Add",
+    "activity": "History",
+    "charts": "Charts",
+    "settings": "Settings",
+    "Settings": {
+      "edit": "Group details",
+      "access": "Access",
+      "information": "Information",
+      "import": "Import"
     }
   }
 }

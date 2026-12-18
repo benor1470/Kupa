@@ -25,11 +25,10 @@
     "exportCsv": "ייצא ל-CSV",
     "searchPlaceholder": "חפש הוצאה…",
     "ActiveUserModal": {
-      "title": "מי אתה?",
-      "description": "ספר לנו איזה משתתף אתה כדי לאפשר לנו להתאים אישית את אופן הצגת המידע.",
-      "nobody": "אני לא רוצה לבחור אף אחד",
-      "save": "שמור שינויים",
-      "footer": "הגדרה זו ניתנת לשינוי מאוחר יותר בהגדרות הקבוצה."
+      "title": "מי אתה בקבוצה?",
+      "description": "בחר את השם שבשמו אתה פועל. כל הוצאה ושינוי יירשמו בשמו, אז אי אפשר לעבוד בלי לבחור.",
+      "save": "זה אני",
+      "footer": "השם שלך לא ברשימה? מנהל הקבוצה יכול להוסיף אותו בהגדרות. אפשר להחליף את הבחירה בהגדרות הקבוצה."
     },
     "Groups": {
       "upcoming": "מתקרבות",
@@ -322,7 +321,7 @@
     }
   },
   "Stats": {
-    "title": "סטטיסטיקות",
+    "title": "גרפים",
     "Totals": {
       "title": "סיכומים",
       "description": "סיכום הוצאות של כל הקבוצה.",
@@ -331,6 +330,88 @@
       "yourSpendings": "סך ההוצאות שלך",
       "yourEarnings": "סך ההכנסות שלך",
       "yourShare": "סך החלק שלך"
+    },
+    "range": {
+      "label": "תקופה",
+      "all": "מההתחלה",
+      "thisMonth": "החודש",
+      "last30": "30 הימים האחרונים",
+      "thisYear": "השנה",
+      "custom": "טווח אחר",
+      "from": "מ-",
+      "to": "עד"
+    },
+    "Summary": {
+      "title": "סיכום",
+      "description": "המספרים העיקריים בתקופה שנבחרה.",
+      "empty": "עוד אין הוצאות.",
+      "expenseCount": "הוצאות",
+      "averageExpense": "הוצאה ממוצעת",
+      "largestExpense": "ההוצאה הגדולה",
+      "activeSpan": "תקופת פעילות"
+    },
+    "OverTime": {
+      "title": "הוצאות לאורך זמן",
+      "description": "סך ההוצאות של הקבוצה בכל חודש. בחר חודש כדי לראות את ההוצאות שלו.",
+      "empty": "עוד אין הוצאות.",
+      "showExpenses": "הוצאות של {month}",
+      "detailsDescription": "ההוצאות בחודש הזה, בתקופה שנבחרה.",
+      "detailsEmpty": "אין הוצאות בחודש הזה."
+    },
+    "ByParticipant": {
+      "title": "הוצאות לפי משתתף",
+      "description": "כמה כל אחד שילם, ומה החלק שלו בהוצאות.",
+      "empty": "עוד אין הוצאות.",
+      "participant": "משתתף",
+      "paid": "שילם",
+      "count": "מספר",
+      "share": "החלק שלו"
+    },
+    "ByCategory": {
+      "title": "לפי קטגוריה קבועה",
+      "description": "כמה הוצא בכל קטגוריה קבועה. בחר קטגוריה כדי לראות את ההוצאות שלה.",
+      "empty": "עוד אין הוצאות.",
+      "showExpenses": "הוצאות של {category}",
+      "detailsDescription": "ההוצאות בקטגוריה הזו, בתקופה שנבחרה.",
+      "detailsEmpty": "אין הוצאות בקטגוריה הזו."
+    },
+    "MonthlySpending": {
+      "title": "הוצאות חודשיות",
+      "description": "הוצאות לפי חודש וקטגוריה בתקופה שנבחרה.",
+      "groupingLabel": "קיבוץ קטגוריות",
+      "chartTypeLabel": "סוג גרף",
+      "stackedTitle": "קטגוריות בכל חודש",
+      "roundAmountsLabel": "עיגול סכומים",
+      "noData": "עוד אין נתוני הוצאות.",
+      "ChartTypes": {
+        "bars": "פסים",
+        "columns": "עמודות"
+      },
+      "GroupingOptions": {
+        "categoryGroup": "קבוצות",
+        "category": "מפורט"
+      }
+    },
+    "Fun": {
+      "empty": "עוד אין הוצאות.",
+      "Cumulative": {
+        "title": "מי שילם הכי הרבה, לאורך הזמן",
+        "description": "כמה כל אחד שילם עד כל יום."
+      },
+      "PaidForWhom": {
+        "title": "מי מימן את מי",
+        "description": "כל שורה היא מי ששילם, וכל עמודה היא בשביל מי. ככל שהמשבצת כהה יותר, הסכום גדול יותר.",
+        "corner": "שילם ↓ בשביל →"
+      },
+      "Categories": {
+        "title": "לאן הלך הכסף",
+        "description": "לפי הקטגוריות שהקבוצה כתבה.",
+        "none": "בלי קטגוריה"
+      },
+      "Top": {
+        "title": "ההוצאות הגדולות",
+        "description": "חמש ההוצאות הגדולות בתקופה שנבחרה."
+      }
     }
   },
   "Activity": {
@@ -391,7 +472,8 @@
       "categoryName": "קטגוריה"
     },
     "accessChanged": "הגדרות הגישה שונו על ידי <strong>{participant}</strong>.",
-    "accessCodeRotated": "קוד גישה חדש נוצר על ידי <strong>{participant}</strong>."
+    "accessCodeRotated": "קוד גישה חדש נוצר על ידי <strong>{participant}</strong>.",
+    "moreChanges": "ועוד {count}"
   },
   "Information": {
     "title": "מידע",
@@ -634,6 +716,19 @@
       "old": "גם הפורמט הקצר עובד: תיאור; סכום; מי שילם.",
       "export": "אפשר להוריד את כל ההוצאות של הקבוצה באותו פורמט, ולייבא אותן שוב:",
       "exportLink": "ייצוא לטקסט"
+    }
+  },
+  "GroupTabs": {
+    "overview": "סיכום",
+    "add": "הוספה",
+    "activity": "היסטוריה",
+    "charts": "גרפים",
+    "settings": "הגדרות",
+    "Settings": {
+      "edit": "פרטי הקבוצה",
+      "access": "גישה",
+      "information": "מידע",
+      "import": "ייבוא"
     }
   }
 }

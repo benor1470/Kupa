@@ -99,7 +99,7 @@ export function GroupForm({
       const currentActiveUser =
         fields.find(
           (f) => f.id === localStorage.getItem(`${group?.id}-activeUser`),
-        )?.name || t('Settings.ActiveUserField.none')
+        )?.name ?? ''
       setActiveUser(currentActiveUser)
     }
   }, [t, activeUser, fields, group?.id])
@@ -107,11 +107,10 @@ export function GroupForm({
   const updateActiveUser = () => {
     if (!activeUser) return
     if (group?.id) {
+      // Only a participant of the group counts: nobody works anonymously.
       const participant = group.participants.find((p) => p.name === activeUser)
       if (participant?.id) {
         localStorage.setItem(`${group.id}-activeUser`, participant.id)
-      } else {
-        localStorage.setItem(`${group.id}-activeUser`, activeUser)
       }
     } else {
       localStorage.setItem('newGroup-activeUser', activeUser)
@@ -323,7 +322,7 @@ export function GroupForm({
                       onValueChange={(value) => {
                         setActiveUser(value)
                       }}
-                      defaultValue={activeUser}
+                      defaultValue={activeUser || undefined}
                     >
                       <SelectTrigger>
                         <SelectValue
@@ -333,10 +332,8 @@ export function GroupForm({
                         />
                       </SelectTrigger>
                       <SelectContent>
-                        {[
-                          { name: t('Settings.ActiveUserField.none') },
-                          ...form.watch('participants'),
-                        ]
+                        {form
+                          .watch('participants')
                           .filter((item) => item.name.length > 0)
                           .map(({ name }) => (
                             <SelectItem key={name} value={name}>

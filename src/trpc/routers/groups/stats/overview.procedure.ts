@@ -2,13 +2,17 @@ import { getGroup, getGroupExpenses } from '@/lib/api'
 import { getMonthlyCategorySpending } from '@/lib/monthly-spending'
 import {
   filterExpensesByDateRange,
+  getCumulativePaid,
   getSpendingByCategory,
+  getSpendingByCategoryName,
   getSpendingByParticipant,
   getSpendingOverTime,
   getSpendingSummary,
+  getTopExpenses,
   getTotalActiveUserPaidFor,
   getTotalActiveUserShare,
   getTotalGroupSpending,
+  getWhoPaidForWhom,
 } from '@/lib/totals'
 import { groupProcedure } from '@/trpc/init'
 import { z } from 'zod'
@@ -55,5 +59,9 @@ export const getStatsOverviewProcedure = groupProcedure
       }),
       participants: getSpendingByParticipant(participants, expenses),
       categories: getSpendingByCategory(expenses),
+      whoPaidForWhom: getWhoPaidForWhom(expenses),
+      cumulativePaid: getCumulativePaid(participants, expenses),
+      categoryNames: getSpendingByCategoryName(expenses),
+      topExpenses: getTopExpenses(expenses),
     }
   })

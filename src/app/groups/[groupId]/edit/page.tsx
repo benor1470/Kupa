@@ -1,4 +1,5 @@
 import { EditGroup } from '@/app/groups/[groupId]/edit/edit-group'
+import { SettingsNav } from '@/app/groups/[groupId]/settings-nav'
 import { getRuntimeFeatureFlags } from '@/lib/featureFlags'
 import { getTranslations } from 'next-intl/server'
 
@@ -11,5 +12,10 @@ export async function generateMetadata() {
 }
 
 export default async function EditGroupPage() {
-  return <EditGroup runtimeFeatureFlags={await getRuntimeFeatureFlags()} />
+  return (
+    <>
+      <SettingsNav current="edit" />
+      <EditGroup runtimeFeatureFlags={await getRuntimeFeatureFlags()} />
+    </>
+  )
 }

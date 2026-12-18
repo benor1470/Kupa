@@ -2,6 +2,12 @@
 
 import { useCurrentGroup } from '@/app/groups/[groupId]/current-group-context'
 import { CategoryBreakdown } from '@/app/groups/[groupId]/stats/category-breakdown'
+import {
+  CategoryDonut,
+  CumulativePaidChart,
+  TopExpensesChart,
+  WhoPaidForWhomChart,
+} from '@/app/groups/[groupId]/stats/fun-charts'
 import { MonthlySpending } from '@/app/groups/[groupId]/stats/monthly-spending'
 import { ParticipantSpendingStats } from '@/app/groups/[groupId]/stats/participant-spending'
 import { SpendingOverTime } from '@/app/groups/[groupId]/stats/spending-over-time'
@@ -45,6 +51,7 @@ export function TotalsPageClient() {
   })
 
   const currency = group ? getCurrencyFromGroup(group) : undefined
+  const participantList = group?.participants ?? []
 
   return (
     <>
@@ -55,6 +62,23 @@ export function TotalsPageClient() {
         onCustomRangeChange={setCustomRange}
       />
       <SummaryStats summary={data?.summary} currency={currency} />
+      <CumulativePaidChart
+        points={data?.cumulativePaid}
+        participants={participantList}
+        currency={currency}
+      />
+      <WhoPaidForWhomChart
+        cells={data?.whoPaidForWhom}
+        participants={participantList}
+        currency={currency}
+      />
+      <CategoryDonut categories={data?.categoryNames} currency={currency} />
+      <TopExpensesChart
+        groupId={groupId}
+        expenses={data?.topExpenses}
+        participants={participantList}
+        currency={currency}
+      />
       <Card className="mb-4">
         <CardHeader>
           <CardTitle>{t('Totals.title')}</CardTitle>

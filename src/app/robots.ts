@@ -10,7 +10,9 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: '/groups/',
+      // Group pages are not blocked here: they carry "noindex" instead, which
+      // search engines can only read on pages they are allowed to fetch.
+      disallow: '/api/',
     },
     sitemap: `${effectiveBaseUrl}/sitemap.xml`,
   }

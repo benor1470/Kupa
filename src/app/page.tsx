@@ -2,11 +2,18 @@ import { Button } from '@/components/ui/button'
 // lucide-react v1 dropped its brand icons, so the GitHub mark comes from Radix.
 import { TrackPage } from '@/lib/analytics/track-page'
 import { GitHubLogoIcon } from '@radix-ui/react-icons'
+import type { Metadata } from 'next'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 // FIX for https://github.com/vercel/next.js/issues/58615
 // export const dynamic = 'force-dynamic'
+
+// The one public page. Its own address is the canonical one, whatever host
+// or query string it was reached with.
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+}
 
 export default function HomePage() {
   const t = useTranslations()

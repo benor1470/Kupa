@@ -11,7 +11,7 @@ const remotePatterns = []
 // S3 Storage
 if (process.env.S3_UPLOAD_ENDPOINT) {
   // custom endpoint for providers other than AWS
-  const url = new URL(process.env.S3_UPLOAD_ENDPOINT);
+  const url = new URL(process.env.S3_UPLOAD_ENDPOINT)
   remotePatterns.push({
     hostname: url.hostname,
   })
@@ -32,7 +32,7 @@ const nextConfig = {
   // client reads its gRPC protocol files from disk.
   serverExternalPackages: ['@google-cloud/firestore'],
   images: {
-    remotePatterns
+    remotePatterns,
   },
   reactCompiler: true,
   // Required to run in a codespace (see https://github.com/vercel/next.js/issues/58019)
@@ -55,7 +55,18 @@ const nextConfig = {
     },
   },
   async headers() {
+    // Kept out of search results: private group pages, the API, the offline
+    // page, and anything served on the Cloud Run run.app address.
+    const noindex = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]
     return [
+      { source: '/groups/:path*', headers: noindex },
+      { source: '/api/:path*', headers: noindex },
+      { source: '/offline.html', headers: noindex },
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: '(?<host>.*\\.run\\.app)' }],
+        headers: noindex,
+      },
       {
         source: '/:path*',
         headers: [
